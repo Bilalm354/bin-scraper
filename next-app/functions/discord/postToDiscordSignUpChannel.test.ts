@@ -5,7 +5,7 @@ describe.skip("postToDiscordSignUpChannel", () => {
     await postToDiscordSignUpChannel({
       name: "test",
       email: "test@test.com",
-      address: "test address",
+      houseNumber: "1",
       phone: "testphone",
       postcode: "test postcode",
     });
