@@ -1,5 +1,5 @@
 import { chromium } from "@playwright/test";
-import { env } from "../env";
+import { env } from "../../env";
 import { BinCollectionDetails } from "@/BinCollectionDetails";
 
 export async function fetchBostonBinCollectionSchedule() {

@@ -17,4 +17,6 @@ export const usersTable = pgTable("users", {
   emailAddress: text("email_address"),
   isActive: boolean("is_active").default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  nextMessageToSend: text("next_message_to_send"),
+  binIsNextDueOn: text("bin_is_next_due_on"),
 });
