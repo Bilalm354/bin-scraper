@@ -4,39 +4,75 @@ import { CouncilWebsites } from "./enums/CouncilWebsites";
 import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
 import { fetchBostonBinCollectionSchedule } from "./functions/bin-fetchers/fetchBostonBinCollectionSchedule";
+import { updateUserWithNextDueDate } from "./db/queries/users/updateUserWithNextDueDate";
+import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
+// import { sendSms } from "./functions/sendSms";
+import { hasDatePassed } from "./functions/date/hasDatePassed";
 
 // TODO: see how long this take to run
 // TODO: add monitoring
 // TODO: optimization : if people have the same postcode then don't run multiple web scrapes
 // TODO: retry github action on failure
+// TODO: ensure no double message sending
 // runs on cron every day - 7pm
+// it might make sense to separate message sending from updating db
+// could update db first
+// then message just based on db
 
-// check each user for if their next bin day has passed
 async function main() {
   console.timeLog("Running new main");
 
   const users = await getAllActiveUsers();
   for (const user of users) {
-    const { binIsNextDueOn, houseNumber, postcode, councilWebsite } = user;
-    if (!binIsNextDueOn) {
-      const binSchedule = await fetchBinCollectionSchedule({
-        postcode,
-        houseNumber: String(houseNumber),
-        councilWebsite: councilWebsite as CouncilWebsites, // TODO: improve typing here
-      });
-      console.log({ binSchedule });
-      // get bin is next due on
+    const {
+      binIsNextDueOnTimestamp,
+      houseNumber,
+      postcode,
+      councilWebsite,
+      id,
+      phone,
+    } = user;
+    try {
+      const isMissingNextDueDate = !binIsNextDueOnTimestamp;
+      const hasNextDueDatePassed =
+        binIsNextDueOnTimestamp && hasDatePassed(binIsNextDueOnTimestamp);
+
+      if (isMissingNextDueDate || hasNextDueDatePassed) {
+        console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
+        const { binCollectionDetails, message, nextDate } =
+          await fetchBinCollectionSchedule({
+            postcode,
+            houseNumber: String(houseNumber),
+            councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
+          });
+        console.log({ binCollectionDetails, message, nextDate });
+        if (!nextDate) {
+          console.error("No new next date");
+          continue;
+        }
+        await updateUserWithNextDueDate({ id, date: nextDate });
+        continue;
+      } else {
+        console.log({ id, msg: "User already has a bin is next due date" });
+      }
+
+      if (isLessThan24HoursAway(binIsNextDueOnTimestamp)) {
+        console.log("less than 24 hours away");
+        // await sendSms({
+        //   to: phone,
+        //   message: "less than 24 hours away -- todo put real message here",
+        // });
+        //     sendMessageToUser
+        //     saveToTableThatMessageSentOnThisDate
+        //     updaateNextBinDay - might not be able to do for all
+      }
+      // TODO: notify if due date is less than 24 hours
+    } catch (error) {
+      console.error({ msg: "Errored on user", id, error });
+    } finally {
     }
-    // TODO: notify if due date is less than 24 hours
-    // if (user.binIsNextDueOn <= 1 day away && user.messageSentOnThisDate !<= today) {
-    //     sendMessageToUser
-    //     saveToTableThatMessageSentOnThisDate
-    //     updaateNextBinDay
-    // }
-    // else {
-    //     do nothing
-    // }
   }
+
   if (client) {
     client.end();
   }
@@ -59,7 +95,6 @@ async function fetchBinCollectionSchedule({
         { postcode, houseNumber }
       );
       return bostonBinCollectionDetails;
-      break;
     case CouncilWebsites.StHelens:
       break;
     default:

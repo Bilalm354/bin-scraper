@@ -1,6 +1,8 @@
 import { chromium } from "@playwright/test";
 import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
 import { CouncilWebsites } from "@/enums/CouncilWebsites";
+import { constructMessage } from "../constructMessage";
+import { parseDate } from "chrono-node";
 
 export async function fetchBostonBinCollectionSchedule({
   postcode,
@@ -51,7 +53,13 @@ export async function fetchBostonBinCollectionSchedule({
       }
     }
 
-    return binCollectionDetails;
+    const message = constructMessage(binCollectionDetails);
+
+    const nextDateString = binCollectionDetails[0].value;
+
+    const nextDate = parseDate(nextDateString);
+
+    return { binCollectionDetails, message, nextDate };
   } catch (error) {
     console.error("Error fetching bin collection schedule:", error);
     throw error;
