@@ -21,7 +21,38 @@ import { hasDatePassed } from "./functions/date/hasDatePassed";
 
 async function main() {
   console.timeLog("Running new main");
+  await updateNextDueDates();
+  await sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture();
 
+  if (client) {
+    client.end();
+  }
+}
+
+main();
+
+async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture() {
+  const users = await getAllActiveUsers();
+  for (const user of users) {
+    const { binIsNextDueOnTimestamp } = user;
+
+    if (
+      binIsNextDueOnTimestamp &&
+      isLessThan24HoursAway(binIsNextDueOnTimestamp)
+    ) {
+      console.log("less than 24 hours away");
+      // await sendSms({
+      //   to: phone,
+      //   message: "less than 24 hours away -- todo put real message here",
+      // });
+      //     sendMessageToUser
+      //     saveToTableThatMessageSentOnThisDate
+      //     updaateNextBinDay - might not be able to do for all
+    }
+  }
+}
+
+async function updateNextDueDates() {
   const users = await getAllActiveUsers();
   for (const user of users) {
     const {
@@ -30,7 +61,6 @@ async function main() {
       postcode,
       councilWebsite,
       id,
-      phone,
     } = user;
     try {
       const isMissingNextDueDate = !binIsNextDueOnTimestamp;
@@ -66,19 +96,12 @@ async function main() {
         //     saveToTableThatMessageSentOnThisDate
         //     updaateNextBinDay - might not be able to do for all
       }
-      // TODO: notify if due date is less than 24 hours
     } catch (error) {
       console.error({ msg: "Errored on user", id, error });
     } finally {
     }
   }
-
-  if (client) {
-    client.end();
-  }
 }
-
-main();
 
 async function fetchBinCollectionSchedule({
   postcode,
