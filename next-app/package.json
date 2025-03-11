@@ -13,6 +13,7 @@
     "db:push:prod": "npx drizzle-kit push --config=drizzle-prod.config.ts",
     "db:start": "docker run --name dev-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=my_dev_db -p 5432:5432 -d postgres",
     "db:start:persistent": "docker run --name dev-db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=my_dev_db -p 5432:5432 -v pgdata:/var/lib/postgresql/data -d postgres",
+    "db:resume": "docker start dev-db",
     "db:stop": "docker stop dev-db && docker rm dev-db",
     "db:logs": "docker logs -f dev-db",
     "db:restart": "npm run db:stop && npm run db:start",

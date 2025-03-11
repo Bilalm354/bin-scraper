@@ -19,4 +19,7 @@ export const usersTable = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   nextMessageToSend: text("next_message_to_send"),
   binIsNextDueOn: text("bin_is_next_due_on"),
+  councilWebsite: text("council_website"),
 });
+
+// add postcodes/ council table?

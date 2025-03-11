@@ -1,4 +1,4 @@
-import { env } from "@/env";
+import { parsedEnvs } from "@/parsedEnvs";
 import { EmbedBuilder, REST, Routes } from "discord.js";
 
 export async function postDiscordEmbedToChannel({
@@ -8,7 +8,7 @@ export async function postDiscordEmbedToChannel({
   channelId: string;
   embed: EmbedBuilder;
 }) {
-  const { DISCORD_TOKEN } = env;
+  const { DISCORD_TOKEN } = parsedEnvs;
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
 
   try {
