@@ -1,12 +1,11 @@
+import { CouncilWebsites } from "@/enums/CouncilWebsites";
 import { chromium } from "@playwright/test";
 
 export async function getStHelensDatesMessage(postcode: string) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   try {
-    await page.goto(
-      "https://www.sthelens.gov.uk/article/3473/Check-your-collection-dates"
-    );
+    await page.goto(CouncilWebsites.StHelens);
     await page.getByRole("textbox", { name: "Postcode*" }).click();
     await page.getByRole("textbox", { name: "Postcode*" }).fill(postcode);
     await page.getByRole("button", { name: "Find Address " }).click();

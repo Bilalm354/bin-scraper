@@ -1,4 +1,4 @@
-import { BinCollectionDetails } from "@/BinCollectionDetails";
+import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
 
 export function constructMessage(
   binCollectionDetailsArray: BinCollectionDetails[]

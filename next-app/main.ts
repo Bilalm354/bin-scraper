@@ -4,9 +4,15 @@ import { constructMessage } from "./functions/constructMessage";
 import { getPhoneNumbersWherePostcodeBoston as getPhoneNumbersWherePostcodeBostonAndUserIsActive } from "./db/queries/users/getPhoneNumbers";
 import { postBinCollectionDetailsToDiscordBinChannel as postBinCollectionDetailsToBostonDiscordBinChannel } from "./functions/discord/postBinCollectionDetailsToDiscordBinChannel";
 import { client } from "./db";
+import { parsedEnvs } from "./parsedEnvs";
 
 export async function main() {
-  const binCollectionDetails = await fetchBostonBinCollectionSchedule();
+  const { HOUSE_NUMBER, POSTCODE } = parsedEnvs;
+
+  const binCollectionDetails = await fetchBostonBinCollectionSchedule({
+    houseNumber: HOUSE_NUMBER,
+    postcode: POSTCODE,
+  });
 
   if (!binCollectionDetails) {
     return;

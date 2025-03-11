@@ -1,8 +1,12 @@
+import { parsedEnvs } from "@/parsedEnvs";
 import { fetchBostonBinCollectionSchedule } from "./fetchBostonBinCollectionSchedule";
 
 describe("fetchBinCollectionSchedule", () => {
   it("returns x", async () => {
-    const schedule = await fetchBostonBinCollectionSchedule();
+    const schedule = await fetchBostonBinCollectionSchedule({
+      postcode: parsedEnvs.POSTCODE,
+      houseNumber: parsedEnvs.HOUSE_NUMBER,
+    });
     expect(schedule).toMatchInlineSnapshot(`
 [
   {

@@ -1,22 +1,23 @@
 import { chromium } from "@playwright/test";
-import { env } from "../../env";
-import { BinCollectionDetails } from "@/BinCollectionDetails";
+import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
+import { CouncilWebsites } from "@/enums/CouncilWebsites";
 
-export async function fetchBostonBinCollectionSchedule() {
-  const { HOUSE_NUMBER, POSTCODE } = env;
-
+export async function fetchBostonBinCollectionSchedule({
+  postcode,
+  houseNumber,
+}: {
+  postcode: string;
+  houseNumber: string;
+}) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
 
   try {
-    await page.goto(
-      "https://www.boston.gov.uk/article/27449/Your-Waste-Collections",
-      { timeout: 60000 }
-    );
+    await page.goto(CouncilWebsites.Boston, { timeout: 60000 });
     await page.getByLabel("Property name or number (").click();
-    await page.getByLabel("Property name or number (").fill(HOUSE_NUMBER);
+    await page.getByLabel("Property name or number (").fill(houseNumber);
     await page.getByLabel("Property name or number (").press("Tab");
-    await page.getByLabel("Postcode:*").fill(POSTCODE);
+    await page.getByLabel("Postcode:*").fill(postcode);
     await page.getByLabel("Postcode:*").press("Tab");
     await page.getByRole("button", { name: "Next " }).press("Enter");
     await page.getByRole("button", { name: "Next " }).click();

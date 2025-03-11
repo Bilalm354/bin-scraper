@@ -1,7 +1,7 @@
 "use server";
 
 import { EmbedBuilder } from "discord.js";
-import { env } from "../../env";
+import { parsedEnvs } from "../../parsedEnvs";
 import { postDiscordEmbedToChannel } from "./postDiscordEmbedToChannel";
 
 export async function postToDiscordSignUpChannel({
@@ -17,7 +17,7 @@ export async function postToDiscordSignUpChannel({
   houseNumber: string;
   postcode: string;
 }) {
-  const { DISCORD_NEW_SIGN_UP_CHANNEL_ID } = env;
+  const { DISCORD_NEW_SIGN_UP_CHANNEL_ID } = parsedEnvs;
   console.log("in function");
 
   const embed = new EmbedBuilder()
