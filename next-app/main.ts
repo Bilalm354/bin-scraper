@@ -1,5 +1,5 @@
 import { sendSms } from "./functions/sendSms";
-import { fetchBostonBinCollectionSchedule } from "./functions/fetchBostonBinCollectionSchedule";
+import { fetchBostonBinCollectionSchedule } from "./functions/bin-fetchers/fetchBostonBinCollectionSchedule";
 import { constructMessage } from "./functions/constructMessage";
 import { getPhoneNumbersWherePostcodeBoston as getPhoneNumbersWherePostcodeBostonAndUserIsActive } from "./db/queries/users/getPhoneNumbers";
 import { postBinCollectionDetailsToDiscordBinChannel as postBinCollectionDetailsToBostonDiscordBinChannel } from "./functions/discord/postBinCollectionDetailsToDiscordBinChannel";
