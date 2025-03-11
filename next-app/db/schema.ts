@@ -18,7 +18,7 @@ export const usersTable = pgTable("users", {
   isActive: boolean("is_active").default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   nextMessageToSend: text("next_message_to_send"),
-  binIsNextDueOn: text("bin_is_next_due_on"),
+  binIsNextDueOnTimestamp: timestamp("bin_is_next_due_on_timestamp"),
   councilWebsite: text("council_website"),
 });
 

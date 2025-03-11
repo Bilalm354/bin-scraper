@@ -67,8 +67,6 @@ export async function getStHelensDatesMessage(postcode: string) {
       formattedMessage += "."; // Add full stop if missing.
     }
 
-    console.log({ formattedMessage });
-
     return formattedMessage;
   } catch (error) {
     console.log({ error });

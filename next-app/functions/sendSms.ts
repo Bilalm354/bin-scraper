@@ -3,10 +3,15 @@ type SendSmsOptions = {
   message: string;
 };
 
-export async function sendSms({
-  to,
-  message: msg,
-}: SendSmsOptions): Promise<void> {
+export async function sendSms({ to, message }: SendSmsOptions): Promise<void> {
+  if (process.env.NODE_ENV !== "production") {
+    console.warn({
+      msg: "Not on prod so skipping sending message",
+      to,
+      message,
+    });
+    return;
+  }
   try {
     const url = new URL("https://api.voodoosms.com/sendsms");
 
@@ -16,7 +21,7 @@ export async function sendSms({
       body: JSON.stringify({
         from: "Bin Day",
         to,
-        msg,
+        msg: message,
       }),
     });
     const data = await response.json();
