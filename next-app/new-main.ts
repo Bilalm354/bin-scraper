@@ -1,5 +1,3 @@
-// TODO
-
 import { CouncilWebsites } from "./enums/CouncilWebsites";
 import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
@@ -8,16 +6,11 @@ import { updateUserWithNextDueDate } from "./db/queries/users/updateUserWithNext
 import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
 // import { sendSms } from "./functions/sendSms";
 import { hasDatePassed } from "./functions/date/hasDatePassed";
+import { postToCronTestChannel } from "./functions/discord/postToDiscordCronTestChannel";
 
-// TODO: see how long this take to run
 // TODO: add monitoring
 // TODO: optimization : if people have the same postcode then don't run multiple web scrapes
-// TODO: retry github action on failure
 // TODO: ensure no double message sending
-// runs on cron every day - 7pm
-// it might make sense to separate message sending from updating db
-// could update db first
-// then message just based on db
 
 async function main() {
   console.timeLog("Running new main");
@@ -34,18 +27,24 @@ main();
 async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture() {
   const users = await getAllActiveUsers();
   for (const user of users) {
-    const { binIsNextDueOnTimestamp } = user;
+    const { binIsNextDueOnTimestamp, id, phone } = user;
 
     if (
       binIsNextDueOnTimestamp &&
       isLessThan24HoursAway(binIsNextDueOnTimestamp)
     ) {
       console.log("less than 24 hours away");
+
+      await postToCronTestChannel({
+        id: String(id),
+        phone,
+        message: "TODO",
+      });
+
       // await sendSms({
       //   to: phone,
       //   message: "less than 24 hours away -- todo put real message here",
       // });
-      //     sendMessageToUser
       //     saveToTableThatMessageSentOnThisDate
       //     updaateNextBinDay - might not be able to do for all
     }
@@ -84,17 +83,6 @@ async function updateNextDueDates() {
         continue;
       } else {
         console.log({ id, msg: "User already has a bin is next due date" });
-      }
-
-      if (isLessThan24HoursAway(binIsNextDueOnTimestamp)) {
-        console.log("less than 24 hours away");
-        // await sendSms({
-        //   to: phone,
-        //   message: "less than 24 hours away -- todo put real message here",
-        // });
-        //     sendMessageToUser
-        //     saveToTableThatMessageSentOnThisDate
-        //     updaateNextBinDay - might not be able to do for all
       }
     } catch (error) {
       console.error({ msg: "Errored on user", id, error });
