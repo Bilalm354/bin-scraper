@@ -30,3 +30,4 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NODE_ENV: "production"
           DISCORD_NEW_SIGN_UP_CHANNEL_ID: ${{ secrets.DISCORD_NEW_SIGN_UP_CHANNEL_ID }}
+# TODO: retry on failure
