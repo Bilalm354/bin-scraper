@@ -7,12 +7,14 @@ import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
 // import { sendSms } from "./functions/sendSms";
 import { hasDatePassed } from "./functions/date/hasDatePassed";
 import { postToCronTestChannel } from "./functions/discord/postToDiscordCronTestChannel";
+import { chromium } from "@playwright/test";
+import { BinCollectionDetails } from "./interfaces/BinCollectionDetails";
 
 // TODO: add monitoring
 // TODO: optimization : if people have the same postcode then don't run multiple web scrapes
 // TODO: ensure no double message sending
 
-async function main() {
+async function newMain() {
   console.timeLog("Running new main");
   await updateNextDueDates();
   await sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture();
@@ -22,7 +24,7 @@ async function main() {
   }
 }
 
-main();
+newMain();
 
 async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture() {
   const users = await getAllActiveUsers();
@@ -99,17 +101,27 @@ async function fetchBinCollectionSchedule({
   postcode: string;
   houseNumber: string;
   councilWebsite: CouncilWebsites;
-}) {
+}): Promise<{
+  binCollectionDetails: BinCollectionDetails[];
+  message: string;
+  nextDate: Date | null;
+}> {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+
   switch (councilWebsite) {
     case CouncilWebsites.Boston:
       const bostonBinCollectionDetails = await fetchBostonBinCollectionSchedule(
-        { postcode, houseNumber }
+        { postcode, houseNumber, page }
       );
       return bostonBinCollectionDetails;
     case CouncilWebsites.StHelens:
+      throw new Error();
       break;
     default:
+      throw new Error();
       break;
   }
-  throw new Error("Function not implemented.");
+
+  browser.close();
 }
