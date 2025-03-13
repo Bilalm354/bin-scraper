@@ -4,14 +4,18 @@ import { getPhoneNumbersWherePostcodeBoston as getPhoneNumbersWherePostcodeBosto
 import { postBinCollectionDetailsToDiscordBinChannel as postBinCollectionDetailsToBostonDiscordBinChannel } from "./functions/discord/postBinCollectionDetailsToDiscordBinChannel";
 import { client } from "./db";
 import { parsedEnvs } from "./parsedEnvs";
+import { chromium } from "@playwright/test";
 
 export async function main() {
   const { HOUSE_NUMBER, POSTCODE } = parsedEnvs;
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
 
   const { binCollectionDetails, message } =
     await fetchBostonBinCollectionSchedule({
       houseNumber: HOUSE_NUMBER,
       postcode: POSTCODE,
+      page,
     });
 
   if (!binCollectionDetails) {
@@ -31,6 +35,7 @@ export async function main() {
   if (client) {
     client.end();
   }
+  browser.close();
   return;
 }
 

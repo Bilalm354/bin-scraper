@@ -1,4 +1,4 @@
-import { chromium } from "@playwright/test";
+import { Page } from "@playwright/test";
 import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
 import { CouncilWebsites } from "@/enums/CouncilWebsites";
 import { constructMessage } from "../constructMessage";
@@ -7,13 +7,16 @@ import { parseDate } from "chrono-node";
 export async function fetchBostonBinCollectionSchedule({
   postcode,
   houseNumber,
+  street,
+  city,
+  page,
 }: {
   postcode: string;
   houseNumber: string;
+  street?: string | null;
+  city?: string | null;
+  page: Page;
 }) {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-
   try {
     await page.goto(CouncilWebsites.Boston, { timeout: 60000 });
     await page.getByLabel("Property name or number (").click();
@@ -22,15 +25,25 @@ export async function fetchBostonBinCollectionSchedule({
     await page.getByLabel("Postcode:*").fill(postcode);
     await page.getByLabel("Postcode:*").press("Tab");
     await page.getByRole("button", { name: "Next " }).press("Enter");
+    if (city && street) {
+      await page.locator("a").filter({ hasText: "Select address" }).click();
+      await page
+        .getByRole("option", {
+          name: `${houseNumber}, ${street}, ${city}, ${postcode}`,
+          exact: true,
+        })
+        .click();
+    }
     await page.getByRole("button", { name: "Next " }).click();
 
     // Wait for the elements containing bin collection info
-    const binElements = await page.locator(
+    const binElements = page.locator(
       "#BBCWASTECOLLECTIONS_SERVICE_JOBSDISPLAY .grid__cell .item__content"
     );
 
     const binCount = await binElements.count();
     const binCollectionDetails: BinCollectionDetails[] = [];
+    console.log({ binCollectionDetails });
 
     for (let i = 0; i < binCount; i++) {
       const binType = await binElements
@@ -63,7 +76,5 @@ export async function fetchBostonBinCollectionSchedule({
   } catch (error) {
     console.error("Error fetching bin collection schedule:", error);
     throw error;
-  } finally {
-    await browser.close();
   }
 }
