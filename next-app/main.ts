@@ -1,5 +1,5 @@
 import { sendSms } from "./functions/sendSms";
-import { fetchBostonBinCollectionSchedule } from "./functions/bin-fetchers/fetchBostonBinCollectionSchedule";
+import { fetchBostonBinCollectionDetails } from "./functions/bin-fetchers/fetchBostonBinCollectionDetails";
 import { getPhoneNumbersWhereCouncilBoston as getPhoneNumbersWherePostcodeBostonAndUserIsActive } from "./db/queries/users/getPhoneNumbers";
 import { postBinCollectionDetailsToDiscordBinChannel as postBinCollectionDetailsToBostonDiscordBinChannel } from "./functions/discord/postBinCollectionDetailsToDiscordBinChannel";
 import { client } from "./db";
@@ -12,7 +12,7 @@ export async function main() {
   const page = await browser.newPage();
 
   const { binCollectionDetails, message } =
-    await fetchBostonBinCollectionSchedule({
+    await fetchBostonBinCollectionDetails({
       houseNumber: HOUSE_NUMBER,
       postcode: POSTCODE,
       page,

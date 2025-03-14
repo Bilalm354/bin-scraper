@@ -1,7 +1,7 @@
 import { CouncilWebsites } from "./enums/CouncilWebsites";
 import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
-import { fetchBostonBinCollectionSchedule } from "./functions/bin-fetchers/fetchBostonBinCollectionSchedule";
+import { fetchBostonBinCollectionDetails } from "./functions/bin-fetchers/fetchBostonBinCollectionDetails";
 import { updateUserWithNextDueDate } from "./db/queries/users/updateUserWithNextDueDate";
 import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
 // import { sendSms } from "./functions/sendSms";
@@ -139,7 +139,7 @@ async function fetchBinCollectionSchedule({
     switch (councilWebsite) {
       case CouncilWebsites.Boston:
         const bostonBinCollectionDetails =
-          await fetchBostonBinCollectionSchedule({
+          await fetchBostonBinCollectionDetails({
             postcode,
             houseNumber,
             page,
