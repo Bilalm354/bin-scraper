@@ -86,15 +86,14 @@ async function updateNextDueDates() {
       if (isMissingNextDueDate || hasNextDueDatePassed) {
         console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
 
-        const { binCollectionDetails, message, nextDate } =
-          await fetchBinCollectionSchedule({
-            postcode,
-            houseNumber: String(houseNumber),
-            councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
-            city,
-            street,
-          });
-        console.log({ binCollectionDetails, message, nextDate });
+        const { message, nextDate } = await fetchBinCollectionSchedule({
+          postcode,
+          houseNumber: String(houseNumber),
+          councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
+          city,
+          street,
+        });
+        console.log({ message, nextDate });
         if (!nextDate) {
           console.error("No new next date");
           continue;
@@ -128,7 +127,7 @@ async function fetchBinCollectionSchedule({
   city?: string | null;
   street?: string | null;
 }): Promise<{
-  binCollectionDetails: BinCollectionDetails[];
+  binCollectionDetails?: BinCollectionDetails[];
   message: string;
   nextDate: Date | null;
 }> {
@@ -138,15 +137,14 @@ async function fetchBinCollectionSchedule({
   try {
     switch (councilWebsite) {
       case CouncilWebsites.Boston:
-        const bostonBinCollectionDetails =
-          await fetchBostonBinCollectionDetails({
-            postcode,
-            houseNumber,
-            page,
-            city,
-            street,
-          });
-        return bostonBinCollectionDetails;
+        const bostonBinData = await fetchBostonBinCollectionDetails({
+          postcode,
+          houseNumber,
+          page,
+          city,
+          street,
+        });
+        return bostonBinData;
       case CouncilWebsites.StHelens:
         throw new Error();
       default:
