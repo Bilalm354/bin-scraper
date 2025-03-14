@@ -1,6 +1,5 @@
 import { CouncilWebsites } from "@/enums/CouncilWebsites";
 import { BinFetchData } from "@/interfaces/BinFetchData";
-import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
 import { chromium } from "@playwright/test";
 
 export async function getStHelensDatesMessage(
@@ -52,20 +51,7 @@ export async function getStHelensDatesMessage(
     );
     const nextDate = dateMatch ? new Date(dateMatch[0]) : null;
 
-    // Extract bin collection details
-    const binCollectionDetails: BinCollectionDetails[] = [];
-    for (const text of textContents) {
-      const match = text.match(/(\w+ Bin): (\d{1,2}(st|nd|rd|th)? \w+ \d{4})/);
-      if (match) {
-        binCollectionDetails.push({
-          name: match[1], // Bin type (e.g., "Recycling Bin")
-          value: match[2], // Date
-          inline: false, // Adjust as needed
-        });
-      }
-    }
-
-    return { binCollectionDetails, message: formattedMessage, nextDate };
+    return { message: formattedMessage, nextDate };
   } catch (error) {
     console.error("Error fetching bin collection data:", error);
     throw new Error("Failed to fetch bin collection details.");
