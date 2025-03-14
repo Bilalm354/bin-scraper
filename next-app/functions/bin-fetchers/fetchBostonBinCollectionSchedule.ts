@@ -40,10 +40,10 @@ export async function fetchBostonBinCollectionSchedule({
     const binElements = page.locator(
       "#BBCWASTECOLLECTIONS_SERVICE_JOBSDISPLAY .grid__cell .item__content"
     );
+    console.log({ binElements });
 
     const binCount = await binElements.count();
     const binCollectionDetails: BinCollectionDetails[] = [];
-    console.log({ binCollectionDetails });
 
     for (let i = 0; i < binCount; i++) {
       const binType = await binElements
@@ -67,7 +67,8 @@ export async function fetchBostonBinCollectionSchedule({
     }
 
     const message = constructMessage(binCollectionDetails);
-
+    console.log({ message });
+    console.log({ binCollectionDetails });
     const nextDateString = binCollectionDetails[0].value;
 
     const nextDate = parseDate(nextDateString);
