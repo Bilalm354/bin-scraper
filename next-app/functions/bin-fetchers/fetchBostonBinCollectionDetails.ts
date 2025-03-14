@@ -3,8 +3,9 @@ import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
 import { CouncilWebsites } from "@/enums/CouncilWebsites";
 import { constructMessage } from "../constructMessage";
 import { parseDate } from "chrono-node";
+import { BinFetchData } from "../../interfaces/BinFetchData";
 
-export async function fetchBostonBinCollectionSchedule({
+export async function fetchBostonBinCollectionDetails({
   postcode,
   houseNumber,
   street,
@@ -16,7 +17,7 @@ export async function fetchBostonBinCollectionSchedule({
   street?: string | null;
   city?: string | null;
   page: Page;
-}) {
+}): Promise<BinFetchData> {
   try {
     await page.goto(CouncilWebsites.Boston, { timeout: 60000 });
     await page.getByLabel("Property name or number (").click();
