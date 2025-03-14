@@ -10,8 +10,6 @@ import { postToCronTestChannel } from "./functions/discord/postToDiscordCronTest
 import { chromium } from "@playwright/test";
 import { BinCollectionDetails } from "./interfaces/BinCollectionDetails";
 
-// TODO: add monitoring
-// TODO: optimization : if people have the same postcode then don't run multiple web scrapes
 // TODO: ensure no double message sending
 
 async function newMain() {
@@ -27,20 +25,27 @@ async function newMain() {
 newMain();
 
 async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture() {
+  console.log({
+    functionName:
+      sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture.name,
+  });
   const users = await getAllActiveUsers();
   for (const user of users) {
-    const { binIsNextDueOnTimestamp, id, phone } = user;
-
+    const { binIsNextDueOnTimestamp, id } = user; // can get phone from user for sms sending
+    console.log({
+      binIsNextDueOnTimestamp,
+      id,
+      message: "Checking whether to send message for user",
+    });
     if (
       binIsNextDueOnTimestamp &&
       isLessThan24HoursAway(binIsNextDueOnTimestamp)
     ) {
-      console.log("less than 24 hours away");
+      console.log({ msg: "Less than 24 hours away", id });
 
       await postToCronTestChannel({
         id: String(id),
-        phone,
-        message: "TODO",
+        message: "Bin is due in less than 24 hours",
       });
 
       // await sendSms({
@@ -49,11 +54,17 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
       // });
       //     saveToTableThatMessageSentOnThisDate
       //     updaateNextBinDay - might not be able to do for all
+    } else {
+      console.log({
+        msg: "More than 24 hours away so not sending message",
+        id,
+      });
     }
   }
 }
 
 async function updateNextDueDates() {
+  console.log(updateNextDueDates.name);
   const users = await getAllActiveUsers();
   for (const user of users) {
     const {
@@ -62,29 +73,40 @@ async function updateNextDueDates() {
       postcode,
       councilWebsite,
       id,
+      street,
+      city,
     } = user;
+    console.log({ id });
     try {
       const isMissingNextDueDate = !binIsNextDueOnTimestamp;
       const hasNextDueDatePassed =
         binIsNextDueOnTimestamp && hasDatePassed(binIsNextDueOnTimestamp);
+      console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
 
       if (isMissingNextDueDate || hasNextDueDatePassed) {
         console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
+
         const { binCollectionDetails, message, nextDate } =
           await fetchBinCollectionSchedule({
             postcode,
             houseNumber: String(houseNumber),
             councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
+            city,
+            street,
           });
         console.log({ binCollectionDetails, message, nextDate });
         if (!nextDate) {
           console.error("No new next date");
           continue;
         }
+        console.log({ msg: "Updating user with next due date", id, nextDate });
         await updateUserWithNextDueDate({ id, date: nextDate });
         continue;
       } else {
-        console.log({ id, msg: "User already has a bin is next due date" });
+        console.log({
+          id,
+          msg: "User already has a bin is next due date and it is in the future",
+        });
       }
     } catch (error) {
       console.error({ msg: "Errored on user", id, error });
@@ -97,10 +119,14 @@ async function fetchBinCollectionSchedule({
   postcode,
   houseNumber,
   councilWebsite,
+  city,
+  street,
 }: {
   postcode: string;
   houseNumber: string;
   councilWebsite: CouncilWebsites;
+  city?: string | null;
+  street?: string | null;
 }): Promise<{
   binCollectionDetails: BinCollectionDetails[];
   message: string;
@@ -109,19 +135,24 @@ async function fetchBinCollectionSchedule({
   const browser = await chromium.launch();
   const page = await browser.newPage();
 
-  switch (councilWebsite) {
-    case CouncilWebsites.Boston:
-      const bostonBinCollectionDetails = await fetchBostonBinCollectionSchedule(
-        { postcode, houseNumber, page }
-      );
-      return bostonBinCollectionDetails;
-    case CouncilWebsites.StHelens:
-      throw new Error();
-      break;
-    default:
-      throw new Error();
-      break;
+  try {
+    switch (councilWebsite) {
+      case CouncilWebsites.Boston:
+        const bostonBinCollectionDetails =
+          await fetchBostonBinCollectionSchedule({
+            postcode,
+            houseNumber,
+            page,
+            city,
+            street,
+          });
+        return bostonBinCollectionDetails;
+      case CouncilWebsites.StHelens:
+        throw new Error();
+      default:
+        throw new Error();
+    }
+  } finally {
+    browser.close();
   }
-
-  browser.close();
 }
