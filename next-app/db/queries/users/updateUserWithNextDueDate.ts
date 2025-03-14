@@ -9,7 +9,6 @@ export async function updateUserWithNextDueDate({
   id: number;
   date: Date;
 }) {
-  console.log({ msg: "updating user with next due date", id, date });
   await db
     .update(usersTable)
     .set({ binIsNextDueOnTimestamp: date })
