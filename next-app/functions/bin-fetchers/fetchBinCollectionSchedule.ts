@@ -3,6 +3,7 @@ import { fetchBostonBinCollectionDetails } from "./fetchBostonBinCollectionDetai
 import { BinCollectionDetails } from "../../interfaces/BinCollectionDetails";
 import { Page } from "@playwright/test";
 import { fetchStHelensCollectionDetails } from "./fetchStHelensCollectionDetails";
+import { fetchOxo } from "./fetchOxo";
 
 export async function fetchBinCollectionSchedule({
   postcode,
@@ -35,6 +36,14 @@ export async function fetchBinCollectionSchedule({
       return bostonBinData;
     case CouncilWebsites.StHelens:
       return await fetchStHelensCollectionDetails({
+        postcode,
+        houseNumber,
+        page,
+        city,
+        street,
+      });
+    case CouncilWebsites.Oxo:
+      return await fetchOxo({
         postcode,
         houseNumber,
         page,
