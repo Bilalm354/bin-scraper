@@ -2,7 +2,7 @@ import { CouncilWebsites } from "./enums/CouncilWebsites";
 import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
 import { fetchBostonBinCollectionDetails } from "./functions/bin-fetchers/fetchBostonBinCollectionDetails";
-import { updateUserWithNextDueDate } from "./db/queries/users/updateUserWithNextDueDate";
+import { updateUserWithNextDueDateAndMessage } from "./db/queries/users/updateUserWithNextDueDate";
 import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
 // import { sendSms } from "./functions/sendSms";
 import { hasDatePassed } from "./functions/date/hasDatePassed";
@@ -31,21 +31,24 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
   });
   const users = await getAllActiveUsers();
   for (const user of users) {
-    const { binIsNextDueOnTimestamp, id } = user; // can get phone from user for sms sending
+    const { binIsNextDueOnTimestamp, id, nextMessageToSend } = user; // can get phone from user for sms sending
     console.log({
       binIsNextDueOnTimestamp,
       id,
       message: "Checking whether to send message for user",
     });
     if (
-      binIsNextDueOnTimestamp &&
-      isLessThan24HoursAway(binIsNextDueOnTimestamp)
+      true
+      // binIsNextDueOnTimestamp &&
+      // isLessThan24HoursAway(binIsNextDueOnTimestamp)
     ) {
       console.log({ msg: "Less than 24 hours away", id });
 
       await postToCronTestChannel({
         id: String(id),
-        message: "Bin is due in less than 24 hours",
+        message:
+          nextMessageToSend ??
+          "Your bin is due tomorrow. Due to a technical issue we cannot confirm which one.",
       });
 
       // await sendSms({
@@ -93,13 +96,16 @@ async function updateNextDueDates() {
           city,
           street,
         });
-        console.log({ message, nextDate });
         if (!nextDate) {
           console.error("No new next date");
           continue;
         }
         console.log({ msg: "Updating user with next due date", id, nextDate });
-        await updateUserWithNextDueDate({ id, date: nextDate });
+        await updateUserWithNextDueDateAndMessage({
+          id,
+          date: nextDate,
+          message,
+        });
         continue;
       } else {
         console.log({
