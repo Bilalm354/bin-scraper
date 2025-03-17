@@ -14,7 +14,7 @@ import { BinCollectionDetails } from "./interfaces/BinCollectionDetails";
 
 async function newMain() {
   console.timeLog("Running new main");
-  await updateNextDueDates();
+  await updateNextDueDatesAndMessages();
   await sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture();
 
   if (client) {
@@ -65,8 +65,8 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
   }
 }
 
-async function updateNextDueDates() {
-  console.log(updateNextDueDates.name);
+async function updateNextDueDatesAndMessages() {
+  console.log(updateNextDueDatesAndMessages.name);
   const users = await getAllActiveUsers();
   for (const user of users) {
     const {
@@ -77,6 +77,7 @@ async function updateNextDueDates() {
       id,
       street,
       city,
+      nextMessageToSend,
     } = user;
     console.log({ id });
     try {
@@ -85,8 +86,13 @@ async function updateNextDueDates() {
         binIsNextDueOnTimestamp && hasDatePassed(binIsNextDueOnTimestamp);
       console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
 
-      if (isMissingNextDueDate || hasNextDueDatePassed) {
-        console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
+      if (isMissingNextDueDate || hasNextDueDatePassed || !nextMessageToSend) {
+        console.log({
+          id,
+          isMissingNextDueDate,
+          hasNextDueDatePassed,
+          nextMessageToSend,
+        });
 
         const { message, nextDate } = await fetchBinCollectionSchedule({
           postcode,
