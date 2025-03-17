@@ -2,6 +2,7 @@ import { CouncilWebsites } from "../../enums/CouncilWebsites";
 import { fetchBostonBinCollectionDetails } from "./fetchBostonBinCollectionDetails";
 import { BinCollectionDetails } from "../../interfaces/BinCollectionDetails";
 import { Page } from "@playwright/test";
+import { fetchStHelensCollectionDetails } from "./fetchStHelensCollectionDetails";
 
 export async function fetchBinCollectionSchedule({
   postcode,
@@ -33,8 +34,14 @@ export async function fetchBinCollectionSchedule({
       });
       return bostonBinData;
     case CouncilWebsites.StHelens:
-      throw new Error();
+      return await fetchStHelensCollectionDetails({
+        postcode,
+        houseNumber,
+        page,
+        city,
+        street,
+      });
     default:
-      throw new Error();
+      throw new Error(`${councilWebsite} not implemented`);
   }
 }
