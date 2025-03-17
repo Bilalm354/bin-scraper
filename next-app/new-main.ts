@@ -3,11 +3,10 @@ import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
 import { updateUserWithNextDueDateAndMessage } from "./db/queries/users/updateUserWithNextDueDate";
 import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
-// import { sendSms } from "./functions/sendSms";
 import { hasDatePassed } from "./functions/date/hasDatePassed";
-import { postToCronTestChannel } from "./functions/discord/postToDiscordCronTestChannel";
 import { fetchBinCollectionSchedule } from "./functions/bin-fetchers/fetchBinCollectionSchedule";
 import { chromium } from "@playwright/test";
+import { sendSms } from "./functions/sendSms";
 
 // TODO: ensure no double message sending
 
@@ -30,7 +29,7 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
   });
   const users = await getAllActiveUsers();
   for (const user of users) {
-    const { binIsNextDueOnTimestamp, id, nextMessageToSend } = user; // can get phone from user for sms sending
+    const { binIsNextDueOnTimestamp, id, nextMessageToSend, phone } = user; // can get phone from user for sms sending
     console.log({
       binIsNextDueOnTimestamp,
       id,
@@ -42,17 +41,14 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
     ) {
       console.log({ msg: "Less than 24 hours away", id });
 
-      await postToCronTestChannel({
-        id: String(id),
-        message:
-          nextMessageToSend ??
-          "Your bin is due tomorrow. Due to a technical issue we cannot confirm which one.",
-      });
-
-      // await sendSms({
-      //   to: phone,
-      //   message: "less than 24 hours away -- todo put real message here",
-      // });
+      if (nextMessageToSend) {
+        await sendSms({
+          to: phone,
+          message: nextMessageToSend,
+        });
+      } else {
+        console.error("No Message To Send!");
+      }
       //     saveToTableThatMessageSentOnThisDate
       //     updaateNextBinDay - might not be able to do for all
     } else {
