@@ -6,17 +6,17 @@ import { postDiscordEmbedToChannel } from "./postDiscordEmbedToChannel";
 const DISCORD_CRON_TEST_CHANNEL_ID = "1349162872785338431";
 
 export async function postToCronTestChannel({
-  id,
+  to,
   message,
 }: {
-  id: string;
+  to: string;
   message: string;
 }) {
   const embed = new EmbedBuilder()
     .setColor(0x0099ff)
     .setTitle("Would send this message")
     .addFields(
-      { name: "Id", value: id, inline: true },
+      { name: "To", value: to, inline: true },
       { name: "Message", value: message, inline: true }
     );
 
