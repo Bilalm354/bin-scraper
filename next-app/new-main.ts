@@ -1,14 +1,13 @@
 import { CouncilWebsites } from "./enums/CouncilWebsites";
 import { client } from "./db";
 import { getAllActiveUsers } from "./db/queries/users/getAllActiveUsers";
-import { fetchBostonBinCollectionDetails } from "./functions/bin-fetchers/fetchBostonBinCollectionDetails";
 import { updateUserWithNextDueDateAndMessage } from "./db/queries/users/updateUserWithNextDueDate";
 import { isLessThan24HoursAway } from "./functions/date/isLessThan24HoursAway";
 // import { sendSms } from "./functions/sendSms";
 import { hasDatePassed } from "./functions/date/hasDatePassed";
 import { postToCronTestChannel } from "./functions/discord/postToDiscordCronTestChannel";
+import { fetchBinCollectionSchedule } from "./functions/bin-fetchers/fetchBinCollectionSchedule";
 import { chromium } from "@playwright/test";
-import { BinCollectionDetails } from "./interfaces/BinCollectionDetails";
 
 // TODO: ensure no double message sending
 
@@ -94,13 +93,19 @@ async function updateNextDueDatesAndMessages() {
           nextMessageToSend,
         });
 
+        const browser = await chromium.launch();
+        const page = await browser.newPage();
+
         const { message, nextDate } = await fetchBinCollectionSchedule({
           postcode,
           houseNumber: String(houseNumber),
           councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
           city,
           street,
+          page,
         });
+
+        browser.close();
         if (!nextDate) {
           console.error("No new next date");
           continue;
@@ -122,46 +127,5 @@ async function updateNextDueDatesAndMessages() {
       console.error({ msg: "Errored on user", id, error });
     } finally {
     }
-  }
-}
-
-async function fetchBinCollectionSchedule({
-  postcode,
-  houseNumber,
-  councilWebsite,
-  city,
-  street,
-}: {
-  postcode: string;
-  houseNumber: string;
-  councilWebsite: CouncilWebsites;
-  city?: string | null;
-  street?: string | null;
-}): Promise<{
-  binCollectionDetails?: BinCollectionDetails[];
-  message: string;
-  nextDate: Date | null;
-}> {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-
-  try {
-    switch (councilWebsite) {
-      case CouncilWebsites.Boston:
-        const bostonBinData = await fetchBostonBinCollectionDetails({
-          postcode,
-          houseNumber,
-          page,
-          city,
-          street,
-        });
-        return bostonBinData;
-      case CouncilWebsites.StHelens:
-        throw new Error();
-      default:
-        throw new Error();
-    }
-  } finally {
-    browser.close();
   }
 }
