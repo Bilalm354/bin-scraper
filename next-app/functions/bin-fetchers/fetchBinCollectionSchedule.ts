@@ -4,6 +4,7 @@ import { BinCollectionDetails } from "../../interfaces/BinCollectionDetails";
 import { Page } from "@playwright/test";
 import { fetchStHelensCollectionDetails } from "./fetchStHelensCollectionDetails";
 import { fetchOxo } from "./fetchOxo";
+import { fetchCamden } from "./fetchCamden";
 
 export async function fetchBinCollectionSchedule({
   postcode,
@@ -48,6 +49,13 @@ export async function fetchBinCollectionSchedule({
         houseNumber,
         page,
         city,
+        street,
+      });
+    case CouncilWebsites.Camden:
+      return await fetchCamden({
+        postcode,
+        houseNumber,
+        page,
         street,
       });
     default:
