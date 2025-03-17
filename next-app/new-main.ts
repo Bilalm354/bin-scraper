@@ -38,9 +38,8 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
       message: "Checking whether to send message for user",
     });
     if (
-      true
-      // binIsNextDueOnTimestamp &&
-      // isLessThan24HoursAway(binIsNextDueOnTimestamp)
+      binIsNextDueOnTimestamp &&
+      isLessThan24HoursAway(binIsNextDueOnTimestamp)
     ) {
       console.log({ msg: "Less than 24 hours away", id });
 
