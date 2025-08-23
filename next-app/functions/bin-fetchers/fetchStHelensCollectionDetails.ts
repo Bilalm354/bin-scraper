@@ -1,8 +1,4 @@
 import { Page } from "@playwright/test";
-// import { BinCollectionDetails } from "@/interfaces/BinCollectionDetails";
-// import { CouncilWebsites } from "@/enums/CouncilWebsites";
-// import { constructMessage } from "../constructMessage";
-// import { parseDate } from "chrono-node";
 import { BinFetchData } from "../../interfaces/BinFetchData";
 import { parseDate } from "chrono-node";
 
