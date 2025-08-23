@@ -1,4 +1,3 @@
-import { parsedEnvs } from "../parsedEnvs";
 import { sendSms } from "./sendSms";
 import dotenv from "dotenv";
 
