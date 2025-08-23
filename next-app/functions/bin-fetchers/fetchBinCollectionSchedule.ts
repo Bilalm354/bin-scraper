@@ -4,7 +4,7 @@ import { BinCollectionDetails } from "../../interfaces/BinCollectionDetails";
 import { Page } from "@playwright/test";
 import { fetchStHelensCollectionDetails } from "./fetchStHelensCollectionDetails";
 import { fetchOxo } from "./fetchOxo";
-import { fetchCamden } from "./fetchCamden";
+// import { fetchCamden } from "./fetchCamden";
 
 export async function fetchBinCollectionSchedule({
   postcode,
@@ -51,13 +51,13 @@ export async function fetchBinCollectionSchedule({
         city,
         street,
       });
-    case CouncilWebsites.Camden:
-      return await fetchCamden({
-        postcode,
-        houseNumber,
-        page,
-        street,
-      });
+    // case CouncilWebsites.Camden:
+    //   return await fetchCamden({
+    //     postcode,
+    //     houseNumber,
+    //     page,
+    //     street,
+    //   });
     default:
       throw new Error(`${councilWebsite} not implemented`);
   }
