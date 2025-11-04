@@ -1,5 +1,8 @@
 name: Run new-main.ts
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
   schedule:
     - cron: "30 19 * * *"
