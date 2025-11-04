@@ -7,16 +7,47 @@ import { hasDatePassed } from "./functions/date/hasDatePassed";
 import { fetchBinCollectionSchedule } from "./functions/bin-fetchers/fetchBinCollectionSchedule";
 import { chromium } from "@playwright/test";
 import { sendSms } from "./functions/sendSms";
-
-// TODO: ensure no double message sending
+import { updateUserWithLastMessageSent } from "./db/queries/users/updateUserWithLastMessageSent";
 
 async function newMain() {
-  console.timeLog("Running new main");
-  await updateNextDueDatesAndMessages();
-  await sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture();
+  const startTime = new Date();
+  console.log({
+    msg: "Starting main process",
+    timestamp: startTime.toISOString(),
+  });
+  console.time("Running new main");
 
-  if (client) {
-    client.end();
+  try {
+    console.log("Step 1: Updating next due dates and messages");
+    await updateNextDueDatesAndMessages();
+
+    console.log(
+      "Step 2: Sending messages for users with collections in next 24h"
+    );
+    await sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture();
+  } catch (error) {
+    console.error({
+      msg: "Critical error in main process",
+      error: error instanceof Error ? error.message : error,
+      stack: error instanceof Error ? error.stack : undefined,
+      timestamp: new Date().toISOString(),
+    });
+    process.exit(1);
+  } finally {
+    if (client) {
+      console.log("Closing database connection");
+      await client.end();
+    }
+    const endTime = new Date();
+    const duration = endTime.getTime() - startTime.getTime();
+    console.log({
+      msg: "Main process completed",
+      durationMs: duration,
+      startTime: startTime.toISOString(),
+      endTime: endTime.toISOString(),
+    });
+    console.timeEnd("Running new main");
+    process.exit(0);
   }
 }
 
@@ -24,33 +55,112 @@ newMain();
 
 async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture() {
   console.log({
-    functionName:
+    msg: "Starting message sending process",
+    function:
       sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFuture.name,
+    timestamp: new Date().toISOString(),
   });
+
   const users = await getAllActiveUsers();
+  console.log({
+    msg: "Retrieved active users",
+    userCount: users.length,
+  });
+
   for (const user of users) {
-    const { binIsNextDueOnTimestamp, id, nextMessageToSend, phone } = user; // can get phone from user for sms sending
-    console.log({
+    const {
       binIsNextDueOnTimestamp,
       id,
-      message: "Checking whether to send message for user",
+      nextMessageToSend,
+      phone,
+      lastMessageSent,
+    } = user;
+
+    console.log({
+      msg: "Processing user",
+      id,
+      binIsNextDueOnTimestamp: binIsNextDueOnTimestamp?.toISOString(),
+      hasNextDueDate: !!binIsNextDueOnTimestamp,
+      hasMessage: !!nextMessageToSend,
+      phone: phone ? `${phone.slice(0, 3)}...${phone.slice(-4)}` : undefined, // Partial phone for privacy
+      timestamp: new Date().toISOString(),
     });
+
     if (
       binIsNextDueOnTimestamp &&
       isLessThan24HoursAway(binIsNextDueOnTimestamp)
     ) {
-      console.log({ msg: "Less than 24 hours away", id });
+      console.log({
+        msg: "Collection due within 24 hours",
+        id,
+        dueDate: binIsNextDueOnTimestamp.toISOString(),
+        currentTime: new Date().toISOString(),
+      });
+
+      const messageAlreadySent = lastMessageSent === nextMessageToSend;
+      console.log({
+        msg: "Checking message status",
+        id,
+        messageAlreadySent,
+        lastMessageSent,
+        hasNextMessage: !!nextMessageToSend,
+      });
 
       if (nextMessageToSend) {
-        await sendSms({
-          to: phone,
-          message: nextMessageToSend,
+        if (messageAlreadySent) {
+          console.log({
+            msg: "Skipping - Message already sent",
+            id,
+            lastMessageSent,
+            nextMessageToSend,
+          });
+          continue;
+        }
+
+        console.log({
+          msg: "Sending SMS message",
+          id,
+          messageLength: nextMessageToSend.length,
+          timestamp: new Date().toISOString(),
         });
+
+        try {
+          await sendSms({
+            to: phone,
+            message: nextMessageToSend,
+          });
+          console.log({
+            msg: "SMS sent successfully",
+            id,
+            timestamp: new Date().toISOString(),
+          });
+
+          await updateUserWithLastMessageSent({
+            id,
+            message: nextMessageToSend,
+          });
+          console.log({
+            msg: "Updated user's last message status",
+            id,
+            timestamp: new Date().toISOString(),
+          });
+        } catch (error) {
+          console.error({
+            msg: "Failed to send SMS or update user",
+            id,
+            error: error instanceof Error ? error.message : error,
+            timestamp: new Date().toISOString(),
+          });
+        }
       } else {
-        console.error("No Message To Send!");
+        console.warn({
+          msg: "No message to send",
+          id,
+          binDueDate: binIsNextDueOnTimestamp.toISOString(),
+          lastMessageSent,
+          timestamp: new Date().toISOString(),
+        });
       }
-      //     saveToTableThatMessageSentOnThisDate
-      //     updaateNextBinDay - might not be able to do for all
     } else {
       console.log({
         msg: "More than 24 hours away so not sending message",
@@ -61,8 +171,19 @@ async function sendMessageForAllActiveUsersWhereNextDueIsLessThan24HoursInTheFut
 }
 
 async function updateNextDueDatesAndMessages() {
-  console.log(updateNextDueDatesAndMessages.name);
+  console.log({
+    msg: "Starting update process",
+    function: updateNextDueDatesAndMessages.name,
+    timestamp: new Date().toISOString(),
+  });
+
   const users = await getAllActiveUsers();
+  console.log({
+    msg: "Retrieved active users for updates",
+    userCount: users.length,
+    timestamp: new Date().toISOString(),
+  });
+
   for (const user of users) {
     const {
       binIsNextDueOnTimestamp,
@@ -74,44 +195,132 @@ async function updateNextDueDatesAndMessages() {
       city,
       nextMessageToSend,
     } = user;
-    console.log({ id });
+
+    console.log({
+      msg: "Processing user for updates",
+      id,
+      postcode,
+      houseNumber,
+      councilWebsite,
+      hasStreet: !!street,
+      hasCity: !!city,
+      currentDueDate: binIsNextDueOnTimestamp?.toISOString(),
+      timestamp: new Date().toISOString(),
+    });
+
     try {
       const isMissingNextDueDate = !binIsNextDueOnTimestamp;
       const hasNextDueDatePassed =
         binIsNextDueOnTimestamp && hasDatePassed(binIsNextDueOnTimestamp);
-      console.log({ id, isMissingNextDueDate, hasNextDueDatePassed });
+
+      console.log({
+        msg: "Checking due date status",
+        id,
+        isMissingNextDueDate,
+        hasNextDueDatePassed,
+        currentTime: new Date().toISOString(),
+        dueDate: binIsNextDueOnTimestamp?.toISOString(),
+      });
 
       if (isMissingNextDueDate || hasNextDueDatePassed || !nextMessageToSend) {
         console.log({
+          msg: "Update needed",
           id,
-          isMissingNextDueDate,
-          hasNextDueDatePassed,
-          nextMessageToSend,
+          reason: {
+            isMissingNextDueDate,
+            hasNextDueDatePassed,
+            missingMessage: !nextMessageToSend,
+          },
+          timestamp: new Date().toISOString(),
+        });
+
+        console.log({
+          msg: "Launching browser",
+          id,
+          timestamp: new Date().toISOString(),
         });
 
         const browser = await chromium.launch();
         const page = await browser.newPage();
+        let nextDate;
+        let message;
 
-        const { message, nextDate } = await fetchBinCollectionSchedule({
-          postcode,
-          houseNumber: String(houseNumber),
-          councilWebsite: councilWebsite as CouncilWebsites, // improve typing here
-          city,
-          street,
-          page,
-        });
+        try {
+          console.log({
+            msg: "Fetching collection schedule",
+            id,
+            postcode,
+            houseNumber,
+            councilWebsite,
+            timestamp: new Date().toISOString(),
+          });
 
-        browser.close();
-        if (!nextDate) {
-          console.error("No new next date");
-          continue;
+          const result = await fetchBinCollectionSchedule({
+            postcode,
+            houseNumber: String(houseNumber),
+            councilWebsite: councilWebsite as CouncilWebsites,
+            city,
+            street,
+            page,
+          });
+
+          nextDate = result.nextDate;
+          message = result.message;
+
+          console.log({
+            msg: "Fetch result",
+            id,
+            hasNextDate: !!nextDate,
+            nextDate: nextDate?.toISOString(),
+            hasMessage: !!message,
+            messageLength: message?.length,
+            timestamp: new Date().toISOString(),
+          });
+
+          if (!nextDate) {
+            console.error({
+              msg: "No next date found",
+              id,
+              timestamp: new Date().toISOString(),
+            });
+            continue;
+          }
+
+          console.log({
+            msg: "Updating user record",
+            id,
+            nextDate: nextDate.toISOString(),
+            messageLength: message?.length,
+            timestamp: new Date().toISOString(),
+          });
+
+          await updateUserWithNextDueDateAndMessage({
+            id,
+            date: nextDate,
+            message,
+          });
+
+          console.log({
+            msg: "Successfully updated user",
+            id,
+            timestamp: new Date().toISOString(),
+          });
+        } catch (error) {
+          console.error({
+            msg: "Failed to fetch or update collection schedule",
+            id,
+            error: error instanceof Error ? error.message : error,
+            stack: error instanceof Error ? error.stack : undefined,
+            timestamp: new Date().toISOString(),
+          });
+        } finally {
+          console.log({
+            msg: "Closing browser",
+            id,
+            timestamp: new Date().toISOString(),
+          });
+          await browser.close();
         }
-        console.log({ msg: "Updating user with next due date", id, nextDate });
-        await updateUserWithNextDueDateAndMessage({
-          id,
-          date: nextDate,
-          message,
-        });
         continue;
       } else {
         console.log({
