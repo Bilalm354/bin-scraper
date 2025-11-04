@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "30 19 * * *"
 jobs:
-  test:
+  new-main:
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
@@ -30,4 +30,3 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NODE_ENV: "production"
           DISCORD_NEW_SIGN_UP_CHANNEL_ID: ${{ secrets.DISCORD_NEW_SIGN_UP_CHANNEL_ID }}
-# TODO: retry on failure
