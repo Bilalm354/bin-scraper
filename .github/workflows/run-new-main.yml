@@ -15,7 +15,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: error-screenshots
-          path: next-app/artifacts/
+          path: next-app/artifacts
       - uses: actions/setup-node@v4
         with:
           cache-dependency-path: next-app/yarn.lock
