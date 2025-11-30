@@ -240,7 +240,9 @@ async function updateNextDueDatesAndMessages() {
           timestamp: new Date().toISOString(),
         });
 
-        const browser = await chromium.launch();
+        const browser = await chromium.launch({
+          headless: false,
+        });
         const page = await browser.newPage({});
         let nextDate;
         let message;
