@@ -306,6 +306,9 @@ async function updateNextDueDatesAndMessages() {
             timestamp: new Date().toISOString(),
           });
         } catch (error) {
+          await page.screenshot({
+            path: `artifacts/error_screenshot_user_${id}.png`,
+          });
           console.error({
             msg: "Failed to fetch or update collection schedule",
             id,

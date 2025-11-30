@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: error-screenshots
+          path: next-app/artifacts/
       - uses: actions/setup-node@v4
         with:
           cache-dependency-path: next-app/yarn.lock
