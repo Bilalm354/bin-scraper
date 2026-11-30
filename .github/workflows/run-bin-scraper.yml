@@ -1,8 +1,8 @@
 name: Run main.ts
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "50 19 * * 0" # Run every Sunday at 7:50 PM UTC
+#  schedule:
+#    - cron: "50 19 * * 0" # Run every Sunday at 7:50 PM UTC
 jobs:
   test:
     timeout-minutes: 60
