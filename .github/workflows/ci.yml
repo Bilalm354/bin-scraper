@@ -33,6 +33,8 @@ jobs:
         working-directory: next-app
       - name: Unit tests (Python worker)
         run: python3 -m unittest discover -s workers
+      - name: Check Gemini triage script & tests
+        run: node --check .github/scripts/gemini-triage.mjs && node --test .github/scripts/gemini-triage.test.mjs
       - name: Build Next.js app
         run: yarn build
         working-directory: next-app
