@@ -30,8 +30,8 @@ flowchart LR
   - `test` mode enforces an explicit `SMS_TEST_ALLOWLIST` (blocking any other number before HTTP dispatch).
   - `live` mode adds a defense-in-depth `NODE_ENV === "production"` interlock and database unique index (`notification_logs_live_sent_unique`) preventing duplicate sends.
 - **Reliable Multi-Council Coverage (`348` UK Local Authorities):**
-  - Resolves UK postcodes via `postcodes.io` (ONS LAD code + name fallback).
-  - Uses direct JSON APIs (Camden) and pure-TS `.ics` parsing where available, a pinned Python worker (`workers/uk_bin_worker.py`) for 340+ remaining councils, and a deterministic calendar **Recurrence Engine + Holiday Overrides** for Cloudflare Turnstile-protected councils like **Boston Borough Council** (never bypassing CAPTCHAs).
+  - Resolves UK postcodes via `postcodes.io` (ONS LAD code + name fallback), with optional **Ordnance Survey Places API** (`OS_PLACES_API_KEY`) for 1-click sign-up address selection and automatic UPRN enrichment.
+  - Uses direct JSON APIs (Camden) and pure-TS `.ics` parsing where available, a pinned Python worker (`workers/uk_bin_worker.py` paired with a `selenium/standalone-chrome` service container in GitHub Actions for JS-heavy councils like St Helens and Croydon), and a deterministic calendar **Recurrence Engine + Holiday Overrides** for Cloudflare Turnstile-protected councils like **Boston Borough Council** (never bypassing CAPTCHAs).
 - **Proactive Accuracy & Self-Healing Loop:**
   - **Pre-save validation (`validateSchedule.ts`):** rejects past dates, stale/distant dates (>35 days), HTML pollution, and weekday drift outside UK bank holidays.
   - **GOV.UK Bank Holiday Watchdog (`bankHolidays.ts`):** polls `gov.uk/bank-holidays.json` and opens reminders 14 days before upcoming bank holidays for recurrence councils.
@@ -70,12 +70,12 @@ node --test .github/scripts/gemini-triage.test.mjs
 ## Production Rollout Checklist
 
 1. Apply `next-app/supabase/migrations/0001_v2_foundation.sql` in Supabase SQL Editor.
-2. Backfill existing users safely (dry-run first):
+2. Backfill existing users safely (dry-run first; set `OS_PLACES_API_KEY` if you want automatic UPRN/street backfill):
    ```bash
    cd next-app
    yarn users:backfill
    yarn users:backfill --apply
    ```
-3. Configure Vercel & GitHub Secrets (`DATABASE_URL` via Supabase **Session pooler** IPv4 URI, `VOODOO_SMS_API_KEY`, `CRON_SECRET`, `OTP_SECRET`, `ADMIN_PASSWORD`, `GEMINI_API_KEY`, Discord webhooks).
+3. Configure Vercel & GitHub Secrets (`DATABASE_URL` via Supabase **Session pooler** IPv4 URI, `VOODOO_SMS_API_KEY`, `CRON_SECRET`, `OTP_SECRET`, `ADMIN_PASSWORD`, `GEMINI_API_KEY`, optional `OS_PLACES_API_KEY`, Discord webhooks).
 4. Keep `SMS_MODE=test` and `SMS_TEST_ALLOWLIST=447478304740` for initial end-to-end verification before setting `SMS_MODE=live` in Vercel production.
 5. Seed Boston recurrence rules & holiday overrides via `/admin` and uncomment the daily schedule in `.github/workflows/sync-schedules.yml`.

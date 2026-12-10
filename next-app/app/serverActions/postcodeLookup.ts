@@ -1,9 +1,17 @@
 "use server";
 
+import { lookupAddressesByPostcode } from "@/lib/councils/resolveAddressUprn";
 import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
 import { tryNormalizeUkPostcode } from "@/lib/normalize";
 
 export type CouncilSupportLevel = "auto" | "recurrence" | "coming_soon";
+
+export interface PostcodeAddressOption {
+  uprn: string;
+  label: string;
+  houseNumber: string;
+  street: string;
+}
 
 export interface PostcodeLookupResponse {
   ok: true;
@@ -12,6 +20,7 @@ export interface PostcodeLookupResponse {
   councilSlug: string | null;
   supportLevel: CouncilSupportLevel;
   requiresUprn: boolean;
+  addresses: PostcodeAddressOption[];
 }
 
 export async function postcodeLookupAction(
@@ -26,7 +35,18 @@ export async function postcodeLookupAction(
   }
 
   try {
-    const result = await lookupCouncilByPostcode(normalized);
+    const [result, osAddresses] = await Promise.all([
+      lookupCouncilByPostcode(normalized),
+      lookupAddressesByPostcode(normalized).catch(() => []),
+    ]);
+
+    const addresses: PostcodeAddressOption[] = osAddresses.map((addr) => ({
+      uprn: addr.uprn,
+      label: addr.address,
+      houseNumber: addr.houseNumber,
+      street: addr.street,
+    }));
+
     if (!result.council) {
       return {
         ok: true,
@@ -35,6 +55,7 @@ export async function postcodeLookupAction(
         councilSlug: null,
         supportLevel: "coming_soon",
         requiresUprn: false,
+        addresses,
       };
     }
 
@@ -46,6 +67,7 @@ export async function postcodeLookupAction(
       supportLevel:
         result.council.providerMode === "recurrence" ? "recurrence" : "auto",
       requiresUprn: result.council.requiresUprn,
+      addresses,
     };
   } catch (error) {
     return {
