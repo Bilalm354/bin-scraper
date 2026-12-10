@@ -17,7 +17,7 @@ export const usersTable = pgTable(
     id: serial("id").primaryKey(),
     fullName: text("full_name").notNull(),
     phone: varchar("phone", { length: 256 }).notNull(),
-    houseNumber: text("house_number").notNull().default("1"),
+    houseNumber: text("houseNumber").notNull().default("1"),
     postcode: varchar("postcode", { length: 256 }).notNull().default("TODO"),
     emailAddress: text("email_address"),
     isActive: boolean("is_active").default(false),
