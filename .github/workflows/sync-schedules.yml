@@ -2,9 +2,14 @@ name: Sync Bin Schedules
 
 on:
   workflow_dispatch:
-  # Uncomment once 0001_v2_foundation.sql and user backfill are applied in Supabase:
-  # schedule:
-  #   - cron: "0 7 * * *" # Daily 07:00 UTC (morning sync; jitter-tolerant)
+    inputs:
+      include_inactive:
+        description: "Also test-sync inactive/waiting users (zero SMS sent)"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: "0 7 * * *" # Daily 07:00 UTC (morning sync; jitter-tolerant)
 
 permissions:
   contents: read
@@ -43,7 +48,12 @@ jobs:
         run: pip install -r workers/requirements.txt
 
       - name: Run schedule sync
-        run: yarn sync:schedules
+        run: |
+          if [ "${{ inputs.include_inactive }}" = "true" ]; then
+            yarn sync:schedules --include-inactive
+          else
+            yarn sync:schedules
+          fi
         working-directory: next-app
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

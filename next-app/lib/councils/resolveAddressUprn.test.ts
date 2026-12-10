@@ -30,7 +30,7 @@ describe("resolveAddressUprn", () => {
 
   it("parses OS Places DPA candidates and matches by house number and street", async () => {
     process.env.OS_PLACES_API_KEY = "os-test-key";
-    global.fetch = jest.fn().mockResolvedValue({
+    const mockFetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
@@ -58,10 +58,23 @@ describe("resolveAddressUprn", () => {
           },
         ],
       }),
-    }) as unknown as typeof fetch;
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
 
     const candidates = await lookupAddressesByPostcode("bs137aa");
     expect(candidates).toHaveLength(2);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [calledUrl, calledInit] = mockFetch.mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(calledUrl).not.toContain("key=");
+    expect(calledInit).toEqual({
+      headers: {
+        Accept: "application/json",
+        key: "os-test-key",
+      },
+    });
 
     const matched = matchAddressByHouseNumber(candidates, {
       houseNumber: "14",
