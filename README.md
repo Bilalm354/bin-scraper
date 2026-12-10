@@ -2,6 +2,8 @@
 
 Bin Day tells UK residents exactly which bin(s) to put out the evening before collection day — via a concise, single-segment SMS with a one-tap link to report wrong reminders, pause alerts, or erase personal data.
 
+See [`docs/SPEC.md`](docs/SPEC.md) for live rollout status, environment/secrets setup, and the future roadmap.
+
 ## System Architecture
 
 ```mermaid
