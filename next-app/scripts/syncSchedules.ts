@@ -40,10 +40,20 @@ interface AddressSyncGroup {
   city: string | null;
   uprn: string | null;
   expectedWeekday: number | null;
+  hasActiveUser: boolean;
   userIds: number[];
 }
 
-async function runSync(): Promise<number> {
+interface CouncilSyncResult {
+  councilSlug: string;
+  provider: string;
+  active: boolean;
+  status: string;
+  upcomingDates: number;
+  error: string | null;
+}
+
+async function runSync(includeInactive: boolean): Promise<number> {
   const todayStr = getUkTodayIso();
   const startedAt = Date.now();
   let failureCount = 0;
@@ -51,6 +61,7 @@ async function runSync(): Promise<number> {
   console.log({
     msg: "Starting multi-council schedule sync",
     todayUk: todayStr,
+    includeInactive,
     timestamp: new Date().toISOString(),
   });
 
@@ -64,23 +75,31 @@ async function runSync(): Promise<number> {
     });
   }
 
-  const activeUsers = await db
+  const targetUsers = await db
     .select()
     .from(usersTable)
     .where(
-      and(eq(usersTable.isActive, true), isNull(usersTable.unsubscribedAt))
+      includeInactive
+        ? isNull(usersTable.unsubscribedAt)
+        : and(eq(usersTable.isActive, true), isNull(usersTable.unsubscribedAt))
     );
 
   const groupsByAddress = new Map<string, AddressSyncGroup>();
-  const unresolvedUserIds: number[] = [];
+  const unresolvedActiveUserIds: number[] = [];
+  const unresolvedInactiveUserIds: number[] = [];
 
-  for (const user of activeUsers) {
+  for (const user of targetUsers) {
+    const isActiveUser = Boolean(user.isActive);
     const council =
       (user.councilSlug ? findCouncilBySlug(user.councilSlug) : null) ??
       findCouncilByLegacyWebsite(user.councilWebsite);
 
     if (!council) {
-      unresolvedUserIds.push(user.id);
+      if (isActiveUser) {
+        unresolvedActiveUserIds.push(user.id);
+      } else {
+        unresolvedInactiveUserIds.push(user.id);
+      }
       continue;
     }
 
@@ -96,6 +115,7 @@ async function runSync(): Promise<number> {
     const existing = groupsByAddress.get(addressKey);
     if (existing) {
       existing.userIds.push(user.id);
+      existing.hasActiveUser = existing.hasActiveUser || isActiveUser;
       if (existing.expectedWeekday === null && user.expectedWeekday !== null) {
         existing.expectedWeekday = user.expectedWeekday;
       }
@@ -109,29 +129,39 @@ async function runSync(): Promise<number> {
         city: user.city,
         uprn: user.uprn,
         expectedWeekday: user.expectedWeekday,
+        hasActiveUser: isActiveUser,
         userIds: [user.id],
       });
     }
   }
 
-  if (unresolvedUserIds.length > 0) {
-    failureCount += unresolvedUserIds.length;
+  if (unresolvedActiveUserIds.length > 0) {
+    failureCount += unresolvedActiveUserIds.length;
     console.warn({
       msg: "Active users missing valid council configuration",
-      count: unresolvedUserIds.length,
-      userIds: unresolvedUserIds,
+      count: unresolvedActiveUserIds.length,
+      userIds: unresolvedActiveUserIds,
+    });
+  }
+
+  if (unresolvedInactiveUserIds.length > 0) {
+    console.warn({
+      msg: "Inactive users missing valid council configuration (diagnostic)",
+      count: unresolvedInactiveUserIds.length,
+      userIds: unresolvedInactiveUserIds,
     });
   }
 
   const recurrenceCouncilsInUse = new Set<string>();
   const failedCouncils = new Map<string, string>();
+  const councilResults: CouncilSyncResult[] = [];
   let syncedAddressCount = 0;
 
   for (const group of groupsByAddress.values()) {
     const addrStart = Date.now();
     const { council } = group;
 
-    if (council.providerMode === "recurrence") {
+    if (group.hasActiveUser && council.providerMode === "recurrence") {
       recurrenceCouncilsInUse.add(council.councilSlug);
     }
 
@@ -166,34 +196,53 @@ async function runSync(): Promise<number> {
       });
 
       if (validation.status !== "ok") {
-        failureCount += 1;
-        failedCouncils.set(
-          council.councilSlug,
-          validation.reason || `Validation status: ${validation.status}`
-        );
-
-        console.error({
-          msg: "Schedule validation flagged anomaly or invalid output",
+        councilResults.push({
           councilSlug: council.councilSlug,
+          provider: council.providerMode,
+          active: group.hasActiveUser,
           status: validation.status,
-          reason: validation.reason,
-          affectedUsers: group.userIds.length,
+          upcomingDates: 0,
+          error: validation.reason ?? null,
         });
 
-        await createOrUpdateIssue({
-          title: `[${validation.status}] Schedule check failed for ${council.name} (${council.councilSlug})`,
-          body: [
-            `Automated schedule validation reported **${validation.status}** for council \`${council.councilSlug}\` (provider: \`${council.providerMode}\`).`,
-            "",
-            `- **Reason:** ${validation.reason ?? "Unknown"}`,
-            `- **Affected active users:** ${group.userIds.length}`,
-            `- **Checked on (UK date):** ${todayStr}`,
-            "",
-            "_Note: All PII has been omitted. Previous cached schedule was preserved rather than overwriting with suspicious data._",
-          ].join("\n"),
-          labels: ["scraper-bug"],
-          dedupKey: `sync:${council.councilSlug}`,
-        }).catch(() => {});
+        if (group.hasActiveUser) {
+          failureCount += 1;
+          failedCouncils.set(
+            council.councilSlug,
+            validation.reason || `Validation status: ${validation.status}`
+          );
+
+          console.error({
+            msg: "Schedule validation flagged anomaly or invalid output",
+            councilSlug: council.councilSlug,
+            status: validation.status,
+            reason: validation.reason,
+            affectedUsers: group.userIds.length,
+          });
+
+          await createOrUpdateIssue({
+            title: `[${validation.status}] Schedule check failed for ${council.name} (${council.councilSlug})`,
+            body: [
+              `Automated schedule validation reported **${validation.status}** for council \`${council.councilSlug}\` (provider: \`${council.providerMode}\`).`,
+              "",
+              `- **Reason:** ${validation.reason ?? "Unknown"}`,
+              `- **Affected active users:** ${group.userIds.length}`,
+              `- **Checked on (UK date):** ${todayStr}`,
+              "",
+              "_Note: All PII has been omitted. Previous cached schedule was preserved rather than overwriting with suspicious data._",
+            ].join("\n"),
+            labels: ["scraper-bug"],
+            dedupKey: `sync:${council.councilSlug}`,
+          }).catch(() => {});
+        } else {
+          console.warn({
+            msg: "Diagnostic sync validation non-ok for inactive-only address",
+            councilSlug: council.councilSlug,
+            status: validation.status,
+            reason: validation.reason,
+            affectedUsers: group.userIds.length,
+          });
+        }
 
         continue;
       }
@@ -223,7 +272,7 @@ async function runSync(): Promise<number> {
           });
       }
 
-      // Keep legacy fields & expectedWeekday synchronized cleanly
+      // Keep legacy fields & expectedWeekday synchronized cleanly (never mutate isActive)
       const nextCollection = validation.validCollections[0];
       if (nextCollection) {
         const legacyTimestamp = new Date(`${nextCollection.collectionDate}T08:00:00Z`);
@@ -245,18 +294,26 @@ async function runSync(): Promise<number> {
       }
 
       syncedAddressCount += 1;
+      councilResults.push({
+        councilSlug: council.councilSlug,
+        provider: council.providerMode,
+        active: group.hasActiveUser,
+        status: "ok",
+        upcomingDates: validation.validCollections.length,
+        error: null,
+      });
+
       console.log({
         msg: "Synced address schedule",
         councilSlug: council.councilSlug,
         provider: council.providerMode,
+        active: group.hasActiveUser,
         upcomingDates: validation.validCollections.length,
         durationMs,
       });
     } catch (error) {
-      failureCount += 1;
       const errMsg = error instanceof Error ? error.message : String(error);
       const durationMs = Date.now() - addrStart;
-      failedCouncils.set(council.councilSlug, errMsg);
 
       await db
         .insert(syncRunsTable)
@@ -270,26 +327,48 @@ async function runSync(): Promise<number> {
         })
         .catch(() => {});
 
-      console.error({
-        msg: "Failed syncing address schedule",
+      councilResults.push({
         councilSlug: council.councilSlug,
         provider: council.providerMode,
-        error: errMsg,
-        affectedUsers: group.userIds.length,
+        active: group.hasActiveUser,
+        status: "failed",
+        upcomingDates: 0,
+        error: errMsg.slice(0, 300),
       });
 
-      await createOrUpdateIssue({
-        title: `Sync failure for ${council.name} (${council.councilSlug})`,
-        body: [
-          `Scheduled sync failed for council \`${council.councilSlug}\` using provider \`${council.providerMode}\`.`,
-          "",
-          `- **Error:** \`${errMsg.slice(0, 400)}\``,
-          `- **Affected active users:** ${group.userIds.length}`,
-          `- **Date (UK):** ${todayStr}`,
-        ].join("\n"),
-        labels: ["scraper-bug"],
-        dedupKey: `sync:${council.councilSlug}`,
-      }).catch(() => {});
+      if (group.hasActiveUser) {
+        failureCount += 1;
+        failedCouncils.set(council.councilSlug, errMsg);
+
+        console.error({
+          msg: "Failed syncing address schedule",
+          councilSlug: council.councilSlug,
+          provider: council.providerMode,
+          error: errMsg,
+          affectedUsers: group.userIds.length,
+        });
+
+        await createOrUpdateIssue({
+          title: `Sync failure for ${council.name} (${council.councilSlug})`,
+          body: [
+            `Scheduled sync failed for council \`${council.councilSlug}\` using provider \`${council.providerMode}\`.`,
+            "",
+            `- **Error:** \`${errMsg.slice(0, 400)}\``,
+            `- **Affected active users:** ${group.userIds.length}`,
+            `- **Date (UK):** ${todayStr}`,
+          ].join("\n"),
+          labels: ["scraper-bug"],
+          dedupKey: `sync:${council.councilSlug}`,
+        }).catch(() => {});
+      } else {
+        console.warn({
+          msg: "Diagnostic sync failed for inactive-only address",
+          councilSlug: council.councilSlug,
+          provider: council.providerMode,
+          error: errMsg,
+          affectedUsers: group.userIds.length,
+        });
+      }
     }
   }
 
@@ -352,7 +431,7 @@ async function runSync(): Promise<number> {
   const recentOkSet = new Set(recentOkRows.map((r) => r.addressKey));
   const staleCouncils = new Set<string>();
   for (const group of groupsByAddress.values()) {
-    if (!recentOkSet.has(group.addressKey)) {
+    if (group.hasActiveUser && !recentOkSet.has(group.addressKey)) {
       staleCouncils.add(group.council.councilSlug);
     }
   }
@@ -364,7 +443,7 @@ async function runSync(): Promise<number> {
     }).catch(() => {});
   }
 
-  if (failedCouncils.size > 0 || unresolvedUserIds.length > 0) {
+  if (failedCouncils.size > 0 || unresolvedActiveUserIds.length > 0) {
     await postToAlertsChannel({
       title: "Schedule Sync Summary (With Failures)",
       summary: `Synced ${syncedAddressCount}/${groupsByAddress.size} addresses in ${Date.now() - startedAt}ms.`,
@@ -377,7 +456,7 @@ async function runSync(): Promise<number> {
         },
         {
           name: "Unresolved Users",
-          value: String(unresolvedUserIds.length),
+          value: String(unresolvedActiveUserIds.length),
           inline: true,
         },
       ],
@@ -386,9 +465,12 @@ async function runSync(): Promise<number> {
 
   console.log({
     msg: "Schedule sync finished",
+    includeInactive,
     totalAddresses: groupsByAddress.size,
     syncedAddressCount,
     failureCount,
+    unresolvedInactiveUsers: unresolvedInactiveUserIds.length,
+    councilResults,
     durationMs: Date.now() - startedAt,
   });
 
@@ -398,8 +480,9 @@ async function runSync(): Promise<number> {
 }
 
 async function main() {
+  const includeInactive = process.argv.includes("--include-inactive");
   try {
-    const failures = await runSync();
+    const failures = await runSync(includeInactive);
     if (failures > 0) {
       process.exitCode = 1;
     }

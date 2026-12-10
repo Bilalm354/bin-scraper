@@ -46,10 +46,12 @@ export async function lookupAddressesByPostcode(
   url.searchParams.set("postcode", normalized);
   url.searchParams.set("dataset", "DPA");
   url.searchParams.set("maxresults", "100");
-  url.searchParams.set("key", osPlacesApiKey);
 
   const response = await fetch(url.toString(), {
-    headers: { Accept: "application/json" },
+    headers: {
+      Accept: "application/json",
+      key: osPlacesApiKey,
+    },
   });
 
   if (response.status === 404) {
