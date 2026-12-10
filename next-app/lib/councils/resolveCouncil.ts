@@ -9,6 +9,7 @@ export interface CouncilEntry {
   onsCode: string | null;
   ukbcdModule: string | null;
   defaultUrl: string;
+  urlTemplate: string | null;
   requiresPostcode: boolean;
   requiresHouseNumber: boolean;
   requiresUprn: boolean;

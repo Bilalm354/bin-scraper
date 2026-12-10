@@ -8,6 +8,7 @@ const NON_RETRYABLE_PATTERNS = [
   "disabled",
   "No active recurrence rules",
   "ICS URL is required",
+  "UPRN is required",
   "not found",
   "Invalid",
 ];

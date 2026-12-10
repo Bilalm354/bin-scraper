@@ -90,3 +90,10 @@ export function getGitHubEnv() {
   };
 }
 
+export function getAddressLookupEnv() {
+  return {
+    osPlacesApiKey: optionalNonEmpty(process.env.OS_PLACES_API_KEY),
+  };
+}
+
+
