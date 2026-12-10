@@ -1,0 +1,82 @@
+import Link from "next/link";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default function PrivacyPage() {
+  return (
+    <main className="mx-auto min-h-svh max-w-2xl p-6 md:py-12">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-3xl">Privacy & SMS Consent Notice</CardTitle>
+          <CardDescription>
+            How Bin Day collects, protects, and lets you delete your personal data
+            (UK GDPR &amp; PECR).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5 text-sm leading-relaxed text-muted-foreground">
+          <section className="space-y-2">
+            <h2 className="text-base font-semibold text-foreground">
+              1. What we collect &amp; why
+            </h2>
+            <p>
+              When you verify your mobile number and sign up, we store your name,
+              email address, UK mobile number, and property address (house
+              number/name, postcode, and optional street/UPRN) strictly to look up
+              your local council&apos;s waste collection dates and text you the
+              evening before a collection.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-semibold text-foreground">
+              2. Processors &amp; security
+            </h2>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                <strong>Database:</strong> Stored in PostgreSQL (Supabase) with
+                Row Level Security enabled so public API access is blocked.
+              </li>
+              <li>
+                <strong>SMS delivery:</strong> Sent via Voodoo SMS. We never sell
+                your number or send marketing messages.
+              </li>
+              <li>
+                <strong>Council lookups:</strong> Postcodes/addresses are checked
+                against <code>postcodes.io</code> and your local council&apos;s
+                collection schedule service. Application logs and Discord alerts
+                redact all personal information.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-semibold text-foreground">
+              3. Your rights: pause, unsubscribe, or erase
+            </h2>
+            <p>
+              Every reminder SMS contains a private one-tap link (
+              <code>binday.org/r/...</code>) where you can report wrong reminders,
+              pause texts immediately, or permanently erase your account and all
+              associated logs. You can also contact{" "}
+              <a
+                href="mailto:help@binday.org"
+                className="text-foreground underline underline-offset-4"
+              >
+                help@binday.org
+              </a>
+              .
+            </p>
+          </section>
+
+          <div className="pt-2">
+            <Link
+              href="/"
+              className="text-sm font-medium text-primary underline underline-offset-4"
+            >
+              Back to Bin Day sign-up
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

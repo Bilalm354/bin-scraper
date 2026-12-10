@@ -41,3 +41,50 @@ export const signUpSchema = z.object({
 });
 
 export type SignUpInput = z.infer<typeof signUpSchema>;
+
+export const otpSignUpSchema = signUpSchema.extend({
+  street: z
+    .string()
+    .transform((v) => stripInvisibleChars(v))
+    .pipe(z.string().max(120, "Street must be 120 characters or fewer"))
+    .optional(),
+  uprn: z
+    .string()
+    .transform((v) => stripInvisibleChars(v).replace(/\s+/g, ""))
+    .pipe(
+      z
+        .string()
+        .refine(
+          (v) => v === "" || /^\d{6,14}$/.test(v),
+          "UPRN must be 6 to 14 digits if provided"
+        )
+    )
+    .optional(),
+  consentAccepted: z.boolean().refine((v) => v === true, {
+    message: "Please confirm you agree to receive weekly SMS reminders",
+  }),
+});
+
+export type OtpSignUpInput = z.infer<typeof otpSignUpSchema>;
+
+export const verifyOtpSchema = otpSignUpSchema.extend({
+  otpCode: z
+    .string()
+    .transform((v) => stripInvisibleChars(v))
+    .pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit verification code")),
+  recurrenceBinType: z
+    .string()
+    .transform((v) => stripInvisibleChars(v))
+    .pipe(z.string().max(80))
+    .optional(),
+  recurrenceNextDate: z
+    .string()
+    .refine(
+      (v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v),
+      "Invalid date format"
+    )
+    .optional(),
+  recurrenceIntervalDays: z.number().int().min(7).max(28).optional(),
+});
+
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
