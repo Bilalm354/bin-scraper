@@ -342,6 +342,47 @@ export function SignUpForm() {
                       </span>
                     </div>
                   ) : null}
+                  {lookup?.addresses && lookup.addresses.length > 0 ? (
+                    <div className="mt-2 space-y-1">
+                      <Label
+                        htmlFor="address-picker"
+                        className="text-xs text-muted-foreground"
+                      >
+                        Select your address (auto-fills house, street &amp; UPRN)
+                      </Label>
+                      <select
+                        id="address-picker"
+                        defaultValue=""
+                        onChange={(e) => {
+                          const selected = lookup.addresses.find(
+                            (a) => a.uprn === e.target.value
+                          );
+                          if (!selected) return;
+                          if (selected.houseNumber) {
+                            form.setValue("houseNumber", selected.houseNumber, {
+                              shouldValidate: true,
+                            });
+                          }
+                          if (selected.street) {
+                            form.setValue("street", selected.street, {
+                              shouldValidate: true,
+                            });
+                          }
+                          form.setValue("uprn", selected.uprn, {
+                            shouldValidate: true,
+                          });
+                        }}
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="">Choose your address...</option>
+                        {lookup.addresses.map((addr) => (
+                          <option key={addr.uprn} value={addr.uprn}>
+                            {addr.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
                   <FormMessage />
                 </FormItem>
               )}
