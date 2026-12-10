@@ -9,9 +9,6 @@ on:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: next-app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,13 +16,23 @@ jobs:
           node-version: 22.x
           cache: "yarn"
           cache-dependency-path: next-app/yarn.lock
-      - name: Install dependencies
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Node dependencies
         run: yarn install --frozen-lockfile
+        working-directory: next-app
       - name: Typecheck
         run: yarn typecheck
+        working-directory: next-app
       - name: Lint
         run: yarn lint
-      - name: Unit tests
+        working-directory: next-app
+      - name: Unit tests (Node)
         run: yarn test
+        working-directory: next-app
+      - name: Unit tests (Python worker)
+        run: python3 -m unittest discover -s workers
       - name: Build Next.js app
         run: yarn build
+        working-directory: next-app
