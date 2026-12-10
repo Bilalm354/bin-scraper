@@ -96,4 +96,8 @@ export function getAddressLookupEnv() {
   };
 }
 
-
+export function getCronEnv() {
+  return {
+    cronSecret: optionalNonEmpty(process.env.CRON_SECRET),
+  };
+}
