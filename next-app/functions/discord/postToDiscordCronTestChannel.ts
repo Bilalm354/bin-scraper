@@ -1,27 +1,45 @@
-"use server";
-
-import { EmbedBuilder } from "discord.js";
-import { postDiscordEmbedToChannel } from "./postDiscordEmbedToChannel";
-
-const DISCORD_CRON_TEST_CHANNEL_ID = "1349162872785338431";
+import { getDiscordEnv } from "../../lib/env";
+import { sendDiscordEmbed } from "./sendDiscordEmbed";
 
 export async function postToCronTestChannel({
-  to,
-  message,
+  userId,
+  segments,
+  reason,
+  collectionDate,
 }: {
-  to: string;
-  message: string;
+  userId?: number;
+  segments: number;
+  reason: string;
+  collectionDate?: string;
 }) {
-  const embed = new EmbedBuilder()
-    .setColor(0x0099ff)
-    .setTitle("Would send this message")
-    .addFields(
-      { name: "To", value: to, inline: true },
-      { name: "Message", value: message, inline: true }
-    );
+  const { testWebhookUrl, testChannelId } = getDiscordEnv();
 
-  await postDiscordEmbedToChannel({
-    channelId: DISCORD_CRON_TEST_CHANNEL_ID,
-    embed,
+  const fields = [
+    {
+      name: "User ID",
+      value: userId !== undefined ? String(userId) : "n/a",
+      inline: true,
+    },
+    { name: "Segments", value: String(segments), inline: true },
+    { name: "Reason", value: reason, inline: false },
+  ];
+
+  if (collectionDate) {
+    fields.push({
+      name: "Collection Date",
+      value: collectionDate,
+      inline: true,
+    });
+  }
+
+  return sendDiscordEmbed({
+    webhookUrl: testWebhookUrl,
+    channelId: testChannelId,
+    embed: {
+      color: 0xf59e0b,
+      title: "SMS Suppressed (Safe Mode)",
+      timestamp: new Date().toISOString(),
+      fields,
+    },
   });
 }

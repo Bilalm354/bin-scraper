@@ -8,13 +8,34 @@ export async function insertUser({
   houseNumber,
   isActive,
   postcode,
-}: typeof usersTable.$inferInsert) {
-  await db.insert(usersTable).values({
-    fullName,
-    phone,
-    emailAddress,
-    houseNumber,
-    isActive,
-    postcode,
-  });
+  street,
+  city,
+  councilSlug,
+  uprn,
+  addressKey,
+  phoneVerifiedAt,
+  consentGivenAt,
+  manageToken,
+}: typeof usersTable.$inferInsert): Promise<{ id: number }> {
+  const [inserted] = await db
+    .insert(usersTable)
+    .values({
+      fullName,
+      phone,
+      emailAddress,
+      houseNumber,
+      isActive,
+      postcode,
+      street,
+      city,
+      councilSlug,
+      uprn,
+      addressKey,
+      phoneVerifiedAt,
+      consentGivenAt,
+      manageToken,
+    })
+    .returning({ id: usersTable.id });
+
+  return inserted;
 }

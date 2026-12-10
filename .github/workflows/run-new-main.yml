@@ -7,13 +7,9 @@ on:
 jobs:
   new-main:
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/upload-artifact@v4
-        with:
-          name: error-screenshots
-          path: next-app/artifacts
       - uses: actions/setup-node@v4
         with:
           cache-dependency-path: next-app/yarn.lock
@@ -23,17 +19,25 @@ jobs:
         run: yarn install --frozen-lockfile
         working-directory: next-app
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
         working-directory: next-app
       - name: Run new-main
-        run: npm run new-main
+        run: yarn new-main
         working-directory: next-app
         env:
-          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
-          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
-          HOUSE_NUMBER: ${{ secrets.HOUSE_NUMBER }}
-          POSTCODE: ${{ secrets.POSTCODE }}
-          VOODOO_SMS_API_KEY: ${{ secrets.VOODOO_SMS_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NODE_ENV: "production"
+          SMS_MODE: "dry-run"
+          SMS_TEST_ALLOWLIST: ${{ secrets.SMS_TEST_ALLOWLIST }}
+          VOODOO_SMS_API_KEY: ${{ secrets.VOODOO_SMS_API_KEY }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           DISCORD_NEW_SIGN_UP_CHANNEL_ID: ${{ secrets.DISCORD_NEW_SIGN_UP_CHANNEL_ID }}
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+          DISCORD_TEST_WEBHOOK_URL: ${{ secrets.DISCORD_TEST_WEBHOOK_URL }}
+          DISCORD_SENT_WEBHOOK_URL: ${{ secrets.DISCORD_SENT_WEBHOOK_URL }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: error-screenshots
+          path: next-app/artifacts
+          if-no-files-found: ignore

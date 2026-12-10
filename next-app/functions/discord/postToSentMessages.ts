@@ -1,27 +1,46 @@
-"use server";
-
-import { EmbedBuilder } from "discord.js";
-import { postDiscordEmbedToChannel } from "./postDiscordEmbedToChannel";
-
-const DISCORD_CRON_TEST_CHANNEL_ID = "1351015880418656368";
+import { getDiscordEnv } from "../../lib/env";
+import type { SmsMode } from "../../lib/env";
+import { sendDiscordEmbed } from "./sendDiscordEmbed";
 
 export async function postToSentMessages({
-  to,
-  message,
+  userId,
+  segments,
+  mode,
+  collectionDate,
 }: {
-  to: string;
-  message: string;
+  userId?: number;
+  segments: number;
+  mode: SmsMode;
+  collectionDate?: string;
 }) {
-  const embed = new EmbedBuilder()
-    .setColor(0x0099ff)
-    .setTitle("Message sent")
-    .addFields(
-      { name: "To", value: to, inline: true },
-      { name: "Message", value: message, inline: true }
-    );
+  const { sentWebhookUrl, sentChannelId } = getDiscordEnv();
 
-  await postDiscordEmbedToChannel({
-    channelId: DISCORD_CRON_TEST_CHANNEL_ID,
-    embed,
+  const fields = [
+    {
+      name: "User ID",
+      value: userId !== undefined ? String(userId) : "n/a",
+      inline: true,
+    },
+    { name: "Mode", value: mode, inline: true },
+    { name: "Segments", value: String(segments), inline: true },
+  ];
+
+  if (collectionDate) {
+    fields.push({
+      name: "Collection Date",
+      value: collectionDate,
+      inline: true,
+    });
+  }
+
+  return sendDiscordEmbed({
+    webhookUrl: sentWebhookUrl,
+    channelId: sentChannelId,
+    embed: {
+      color: 0x22c55e,
+      title: "SMS Sent",
+      timestamp: new Date().toISOString(),
+      fields,
+    },
   });
 }
