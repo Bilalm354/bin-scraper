@@ -5,10 +5,10 @@ BEGIN;
 
 -- 1. Evolve users table without dropping any existing columns or data
 ALTER TABLE public.users
-  ALTER COLUMN house_number TYPE text USING house_number::text;
+  ALTER COLUMN "houseNumber" TYPE text USING "houseNumber"::text;
 
 ALTER TABLE public.users
-  ALTER COLUMN house_number SET DEFAULT '1';
+  ALTER COLUMN "houseNumber" SET DEFAULT '1';
 
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS council_slug text,
