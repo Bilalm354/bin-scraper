@@ -1,0 +1,146 @@
+import {
+  sendReminders,
+  type NotificationLogInsert,
+  type ReminderCandidateUser,
+  type SendRemindersStore,
+} from "./sendReminders";
+
+describe("sendReminders", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    process.env.SMS_MODE = "test";
+    process.env.SMS_TEST_ALLOWLIST = "447478304740";
+    process.env.VOODOO_SMS_API_KEY = "test-key";
+    process.env.NEXT_PUBLIC_APP_URL = "https://binday.org";
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  const makeUsers = (): ReminderCandidateUser[] => [
+    {
+      id: 1,
+      phone: "447478304740",
+      addressKey: "boston:pe218rg:1",
+      councilSlug: "boston",
+      councilWebsite: null,
+      uprn: null,
+      postcode: "PE21 8RG",
+      houseNumber: "1",
+    },
+    {
+      id: 2,
+      phone: "447999999999",
+      addressKey: "boston:pe218rg:1",
+      councilSlug: "boston",
+      councilWebsite: null,
+      uprn: null,
+      postcode: "PE21 8RG",
+      houseNumber: "1",
+    },
+    {
+      id: 3,
+      phone: "447888888888",
+      addressKey: "camden:nw18qp:27",
+      councilSlug: "camden",
+      councilWebsite: null,
+      uprn: null,
+      postcode: "NW1 8QP",
+      houseNumber: "27",
+    },
+    {
+      id: 4,
+      phone: "447777777777",
+      addressKey: "st-helens:wa101aa:5",
+      councilSlug: "st-helens",
+      councilWebsite: null,
+      uprn: null,
+      postcode: "WA10 1AA",
+      houseNumber: "5",
+    },
+  ];
+
+  it("deduplicates already-sent live users, logs results, and isolates failures", async () => {
+    const logs: NotificationLogInsert[] = [];
+    const alerts: Array<{ title: string; summary: string }> = [];
+
+    const store: SendRemindersStore = {
+      getActiveUsers: async () => makeUsers(),
+      getCollectionsByDate: async (date) => {
+        expect(date).toBe("2026-12-14");
+        return [
+          {
+            addressKey: "boston:pe218rg:1",
+            binTypes: ["Blue Recycling Bin", "Food Caddy"],
+          },
+          {
+            addressKey: "camden:nw18qp:27",
+            binTypes: ["Rubbish"],
+          },
+        ];
+      },
+      getAlreadySentLiveUserIds: async () => new Set([3]),
+      insertNotificationLog: async (row) => {
+        logs.push(row);
+      },
+    };
+
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const sendSmsFn = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: "sent",
+        segments: 1,
+        encoding: "GSM-7",
+        providerMessageId: "voodoo-1",
+      })
+      .mockRejectedValueOnce(new Error("Temporary network failure"));
+
+    const summary = await sendReminders({
+      now: new Date("2026-12-13T18:30:00Z"),
+      store,
+      sendSmsFn,
+      alertFn: async ({ title, summary: s }) => {
+        alerts.push({ title, summary: s });
+        return { sent: true };
+      },
+      generateToken: () => "tok12345678",
+    });
+
+    // User 4 has no collection tomorrow; user 3 already sent; user 1 sent; user 2 failed
+    expect(summary).toEqual({
+      date: "2026-12-14",
+      mode: "test",
+      targeted: 3,
+      sent: 1,
+      dryRun: 0,
+      blocked: 0,
+      failed: 1,
+      skippedAlreadySent: 1,
+    });
+
+    expect(sendSmsFn).toHaveBeenCalledTimes(2);
+    expect(sendSmsFn.mock.calls[0][0].message).toContain(
+      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong or stop? binday.org/r/tok12345678"
+    );
+
+    expect(logs).toHaveLength(2);
+    expect(logs[0]).toMatchObject({
+      userId: 1,
+      status: "sent",
+      providerMessageId: "voodoo-1",
+    });
+    expect(logs[1]).toMatchObject({
+      userId: 2,
+      status: "failed",
+      error: "Temporary network failure",
+    });
+    expect(alerts).toHaveLength(1);
+
+    errSpy.mockRestore();
+  });
+});
