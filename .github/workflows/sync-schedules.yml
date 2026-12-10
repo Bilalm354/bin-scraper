@@ -1,0 +1,48 @@
+name: Sync Bin Schedules
+
+on:
+  workflow_dispatch:
+  # Uncomment once 0001_v2_foundation.sql and user backfill are applied in Supabase:
+  # schedule:
+  #   - cron: "0 7 * * *" # Daily 07:00 UTC (morning sync; jitter-tolerant)
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: "yarn"
+          cache-dependency-path: next-app/yarn.lock
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: workers/requirements.txt
+
+      - name: Install Node dependencies
+        run: yarn install --frozen-lockfile
+        working-directory: next-app
+
+      - name: Install Python worker dependencies
+        run: pip install -r workers/requirements.txt
+
+      - name: Run schedule sync
+        run: yarn sync:schedules
+        working-directory: next-app
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_ALERTS_CHANNEL_ID: ${{ secrets.DISCORD_ALERTS_CHANNEL_ID }}

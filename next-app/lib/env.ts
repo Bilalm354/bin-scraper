@@ -81,3 +81,12 @@ export function getAppEnv() {
     NEXT_PUBLIC_APP_URL: rawUrl || "https://binday.org",
   };
 }
+
+export function getGitHubEnv() {
+  return {
+    githubToken: optionalNonEmpty(process.env.GITHUB_TOKEN),
+    githubRepository:
+      optionalNonEmpty(process.env.GITHUB_REPOSITORY) || "Bilalm354/bin-scraper",
+  };
+}
+
