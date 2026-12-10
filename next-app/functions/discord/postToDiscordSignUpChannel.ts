@@ -1,37 +1,33 @@
-"use server";
-
-import { EmbedBuilder } from "discord.js";
-import { parsedEnvs } from "../../parsedEnvs";
-import { postDiscordEmbedToChannel } from "./postDiscordEmbedToChannel";
+import { getDiscordEnv } from "../../lib/env";
+import { sendDiscordEmbed } from "./sendDiscordEmbed";
 
 export async function postToDiscordSignUpChannel({
-  name,
-  email,
-  phone,
-  houseNumber,
-  postcode,
+  userId,
+  postcodeOutcode,
+  councilSlug,
 }: {
-  name: string;
-  email: string;
-  phone: string;
-  houseNumber: string;
-  postcode: string;
+  userId: number;
+  postcodeOutcode: string;
+  councilSlug?: string | null;
 }) {
-  const { DISCORD_NEW_SIGN_UP_CHANNEL_ID } = parsedEnvs;
+  const { signupsWebhookUrl, signUpChannelId } = getDiscordEnv();
 
-  const embed = new EmbedBuilder()
-    .setColor(0x0099ff)
-    .setTitle("New Sign-Up")
-    .addFields(
-      { name: "Name", value: name, inline: true },
-      { name: "Email", value: email, inline: true },
-      { name: "Phone", value: phone, inline: true },
-      { name: "House Number", value: houseNumber, inline: true },
-      { name: "Postcode", value: postcode, inline: true }
-    );
-
-  await postDiscordEmbedToChannel({
-    channelId: DISCORD_NEW_SIGN_UP_CHANNEL_ID,
-    embed,
+  return sendDiscordEmbed({
+    webhookUrl: signupsWebhookUrl,
+    channelId: signUpChannelId,
+    embed: {
+      color: 0x0099ff,
+      title: "New Sign-Up",
+      timestamp: new Date().toISOString(),
+      fields: [
+        { name: "User ID", value: String(userId), inline: true },
+        { name: "Outcode", value: postcodeOutcode || "unknown", inline: true },
+        {
+          name: "Council",
+          value: councilSlug?.trim() || "pending",
+          inline: true,
+        },
+      ],
+    },
   });
 }
