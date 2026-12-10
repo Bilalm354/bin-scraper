@@ -101,3 +101,14 @@ export function getCronEnv() {
     cronSecret: optionalNonEmpty(process.env.CRON_SECRET),
   };
 }
+
+export function getAuthEnv() {
+  const otpSecret = optionalNonEmpty(process.env.OTP_SECRET);
+  if (!otpSecret && process.env.NODE_ENV === "production") {
+    throw new Error("OTP_SECRET is required in production");
+  }
+  return {
+    otpSecret: otpSecret || "dev-only-insecure-otp-secret",
+    adminPassword: optionalNonEmpty(process.env.ADMIN_PASSWORD),
+  };
+}

@@ -1,0 +1,335 @@
+"use server";
+
+import crypto from "node:crypto";
+import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import { insertUser } from "@/db/queries/users/insertUser";
+import {
+  recurrenceRulesTable,
+  smsVerificationsTable,
+} from "@/db/schema";
+import { postToDiscordSignUpChannel } from "@/functions/discord/postToDiscordSignUpChannel";
+import { sendSms } from "@/functions/sendSms";
+import {
+  generateOtpCode,
+  hashOtpCode,
+  hashPhoneForOtp,
+  verifyOtpHash,
+} from "@/lib/auth/otp";
+import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
+import { getAuthEnv } from "@/lib/env";
+import {
+  buildAddressKey,
+  extractPostcodeOutcode,
+  normalizePropertyIdentifier,
+  normalizeUkPhone,
+  normalizeUkPostcode,
+  tryNormalizeUkPhone,
+} from "@/lib/normalize";
+import {
+  verifyOtpSchema,
+  type VerifyOtpInput,
+} from "@/lib/validation/signUpSchema";
+
+const MAX_OTPS_PER_PHONE_PER_HOUR = 3;
+const MAX_GLOBAL_OTPS_PER_HOUR = 20;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+
+export async function requestSignupOtp({
+  phone,
+}: {
+  phone: string;
+}): Promise<
+  | {
+      ok: true;
+      mode: "sent" | "dry-run" | "blocked";
+      devPreviewCode?: string;
+    }
+  | { ok: false; error: string }
+> {
+  const normalizedPhone = tryNormalizeUkPhone(phone);
+  if (!normalizedPhone) {
+    return {
+      ok: false,
+      error:
+        "Enter a valid UK mobile number (e.g. 07478304740 or +447478304740).",
+    };
+  }
+
+  try {
+    const { otpSecret } = getAuthEnv();
+    const phoneHash = hashPhoneForOtp(normalizedPhone, otpSecret);
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
+    const [perPhoneRow] = await db
+      .select({ value: count() })
+      .from(smsVerificationsTable)
+      .where(
+        and(
+          eq(smsVerificationsTable.phoneHash, phoneHash),
+          gte(smsVerificationsTable.createdAt, oneHourAgo)
+        )
+      );
+
+    if ((perPhoneRow?.value ?? 0) >= MAX_OTPS_PER_PHONE_PER_HOUR) {
+      return {
+        ok: false,
+        error:
+          "Too many verification codes requested for this number. Please try again in an hour.",
+      };
+    }
+
+    const [globalRow] = await db
+      .select({ value: count() })
+      .from(smsVerificationsTable)
+      .where(gte(smsVerificationsTable.createdAt, oneHourAgo));
+
+    if ((globalRow?.value ?? 0) >= MAX_GLOBAL_OTPS_PER_HOUR) {
+      return {
+        ok: false,
+        error:
+          "Verification service is busy right now. Please try again shortly.",
+      };
+    }
+
+    const code = generateOtpCode();
+    const codeHash = hashOtpCode(phoneHash, code, otpSecret);
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+    await db.insert(smsVerificationsTable).values({
+      phoneHash,
+      codeHash,
+      expiresAt,
+      attempts: 0,
+    });
+
+    const smsResult = await sendSms({
+      to: normalizedPhone,
+      message: `Bin Day code: ${code}. Valid for 10 mins. Ignore if you did not request this.`,
+    });
+
+    if (smsResult.status === "blocked") {
+      return {
+        ok: false,
+        error:
+          "SMS verification is currently restricted to allowlisted test numbers.",
+      };
+    }
+
+    const devPreviewCode =
+      smsResult.status === "dry-run" && process.env.NODE_ENV !== "production"
+        ? code
+        : undefined;
+
+    return {
+      ok: true,
+      mode: smsResult.status,
+      devPreviewCode,
+    };
+  } catch (error) {
+    console.error({
+      msg: "Failed requesting signup OTP",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      ok: false,
+      error: "Unable to send verification SMS right now. Please try again.",
+    };
+  }
+}
+
+export async function verifySignupOtpAndCreateUser(
+  rawInput: VerifyOtpInput
+): Promise<
+  | {
+      ok: true;
+      managePath: string;
+      status: "active" | "pending_setup";
+      councilName: string | null;
+    }
+  | { ok: false; error: string }
+> {
+  const parsed = verifyOtpSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message || "Please check your details.",
+    };
+  }
+
+  try {
+    const {
+      name,
+      email,
+      phone,
+      houseNumber,
+      postcode,
+      street,
+      uprn,
+      otpCode,
+      recurrenceBinType,
+      recurrenceNextDate,
+      recurrenceIntervalDays,
+    } = parsed.data;
+
+    const normalizedPhone = normalizeUkPhone(phone);
+    const normalizedPostcode = normalizeUkPostcode(postcode);
+    const normalizedHouse = normalizePropertyIdentifier(houseNumber);
+    const cleanUprn = uprn?.trim() ? uprn.trim() : null;
+    const cleanStreet = street?.trim() ? street.trim() : null;
+
+    const { otpSecret } = getAuthEnv();
+    const phoneHash = hashPhoneForOtp(normalizedPhone, otpSecret);
+
+    const [latestOtp] = await db
+      .select()
+      .from(smsVerificationsTable)
+      .where(
+        and(
+          eq(smsVerificationsTable.phoneHash, phoneHash),
+          isNull(smsVerificationsTable.verifiedAt)
+        )
+      )
+      .orderBy(desc(smsVerificationsTable.createdAt))
+      .limit(1);
+
+    if (!latestOtp) {
+      return {
+        ok: false,
+        error: "No active verification code found. Please request a new code.",
+      };
+    }
+
+    if (latestOtp.expiresAt.getTime() < Date.now()) {
+      return {
+        ok: false,
+        error: "Verification code expired. Please request a new code.",
+      };
+    }
+
+    if (latestOtp.attempts >= MAX_OTP_ATTEMPTS) {
+      return {
+        ok: false,
+        error: "Too many incorrect attempts. Please request a new code.",
+      };
+    }
+
+    const matches = verifyOtpHash({
+      phoneHash,
+      code: otpCode,
+      expectedHash: latestOtp.codeHash,
+      secret: otpSecret,
+    });
+
+    if (!matches) {
+      await db
+        .update(smsVerificationsTable)
+        .set({ attempts: latestOtp.attempts + 1 })
+        .where(eq(smsVerificationsTable.id, latestOtp.id));
+      return {
+        ok: false,
+        error: "Incorrect verification code. Please check and try again.",
+      };
+    }
+
+    await db
+      .update(smsVerificationsTable)
+      .set({ verifiedAt: new Date() })
+      .where(eq(smsVerificationsTable.id, latestOtp.id));
+
+    let lookupCouncil = null;
+    let adminDistrict: string | null = null;
+    try {
+      const lookup = await lookupCouncilByPostcode(normalizedPostcode);
+      lookupCouncil = lookup.council;
+      adminDistrict = lookup.adminDistrict;
+    } catch {
+      // Non-fatal: user remains verified and enters pending_setup
+    }
+
+    const councilSlug = lookupCouncil?.councilSlug ?? null;
+    const addressKey = buildAddressKey({
+      councilSlug: councilSlug || "pending",
+      uprn: cleanUprn,
+      postcode: normalizedPostcode,
+      houseNumber: normalizedHouse,
+    });
+
+    const hasInitialRecurrence =
+      Boolean(recurrenceBinType?.trim()) && Boolean(recurrenceNextDate?.trim());
+
+    let shouldAutoActivate = false;
+    if (lookupCouncil) {
+      if (lookupCouncil.providerMode === "recurrence") {
+        shouldAutoActivate = hasInitialRecurrence;
+      } else {
+        shouldAutoActivate = !lookupCouncil.requiresUprn || Boolean(cleanUprn);
+      }
+    }
+
+    const manageToken = crypto.randomBytes(12).toString("base64url");
+    const now = new Date();
+
+    const { id: userId } = await insertUser({
+      fullName: name,
+      emailAddress: email,
+      phone: normalizedPhone,
+      houseNumber: normalizedHouse,
+      postcode: normalizedPostcode,
+      street: cleanStreet,
+      city: adminDistrict,
+      councilSlug,
+      uprn: cleanUprn,
+      addressKey,
+      phoneVerifiedAt: now,
+      consentGivenAt: now,
+      manageToken,
+      isActive: shouldAutoActivate,
+    });
+
+    if (
+      lookupCouncil?.providerMode === "recurrence" &&
+      councilSlug &&
+      hasInitialRecurrence &&
+      recurrenceBinType &&
+      recurrenceNextDate
+    ) {
+      await db.insert(recurrenceRulesTable).values({
+        addressKey,
+        councilSlug,
+        binType: recurrenceBinType.trim(),
+        anchorDate: recurrenceNextDate.trim(),
+        intervalDays: recurrenceIntervalDays ?? 14,
+        isActive: true,
+        notes: "Self-configured during sign-up",
+      });
+    }
+
+    try {
+      await postToDiscordSignUpChannel({
+        userId,
+        postcodeOutcode: extractPostcodeOutcode(normalizedPostcode),
+        councilSlug: councilSlug ?? "pending",
+      });
+    } catch {
+      // Non-fatal
+    }
+
+    return {
+      ok: true,
+      managePath: `/r/${manageToken}`,
+      status: shouldAutoActivate ? "active" : "pending_setup",
+      councilName: lookupCouncil?.name ?? adminDistrict ?? null,
+    };
+  } catch (error) {
+    console.error({
+      msg: "Failed verifying OTP and creating user",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      ok: false,
+      error: "Unable to complete sign-up right now. Please try again.",
+    };
+  }
+}
