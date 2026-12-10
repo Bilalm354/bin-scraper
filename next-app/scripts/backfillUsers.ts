@@ -3,6 +3,11 @@ import { eq } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import { usersTable } from "../db/schema";
 import {
+  lookupAddressesByPostcode,
+  matchAddressByHouseNumber,
+  type OsAddressCandidate,
+} from "../lib/councils/resolveAddressUprn";
+import {
   findCouncilByLegacyWebsite,
   findCouncilBySlug,
   lookupCouncilByPostcode,
@@ -16,6 +21,8 @@ import {
 
 async function backfillUsers(apply: boolean) {
   const users = await db.select().from(usersTable);
+  const osAddressCache = new Map<string, OsAddressCandidate[]>();
+
   console.log({
     msg: "Loaded users for backfill",
     mode: apply ? "APPLY" : "DRY_RUN",
@@ -28,6 +35,7 @@ async function backfillUsers(apply: boolean) {
     const normalizedPhone = tryNormalizeUkPhone(user.phone) ?? user.phone;
     const normalizedPostcode =
       tryNormalizeUkPostcode(user.postcode) ?? user.postcode;
+    const validPostcode = tryNormalizeUkPostcode(normalizedPostcode);
     const normalizedHouse = (() => {
       try {
         return normalizePropertyIdentifier(String(user.houseNumber));
@@ -41,9 +49,9 @@ async function backfillUsers(apply: boolean) {
       councilSlug =
         findCouncilByLegacyWebsite(user.councilWebsite)?.councilSlug ?? null;
     }
-    if (!councilSlug && tryNormalizeUkPostcode(normalizedPostcode)) {
+    if (!councilSlug && validPostcode) {
       try {
-        const lookup = await lookupCouncilByPostcode(normalizedPostcode);
+        const lookup = await lookupCouncilByPostcode(validPostcode);
         councilSlug = lookup.council?.councilSlug ?? null;
       } catch (error) {
         console.warn({
@@ -54,12 +62,41 @@ async function backfillUsers(apply: boolean) {
       }
     }
 
-    const validCouncilSlug =
-      councilSlug && findCouncilBySlug(councilSlug) ? councilSlug : councilSlug;
+    const council = councilSlug ? findCouncilBySlug(councilSlug) : null;
+    const validCouncilSlug = council ? council.councilSlug : councilSlug;
+
+    let uprn = user.uprn?.trim() || null;
+    let street = user.street?.trim() || null;
+    let city = user.city?.trim() || null;
+
+    if (!uprn && validPostcode && process.env.OS_PLACES_API_KEY?.trim()) {
+      try {
+        let candidates = osAddressCache.get(validPostcode);
+        if (!candidates) {
+          candidates = await lookupAddressesByPostcode(validPostcode);
+          osAddressCache.set(validPostcode, candidates);
+        }
+        const matched = matchAddressByHouseNumber(candidates, {
+          houseNumber: normalizedHouse,
+          street,
+        });
+        if (matched) {
+          uprn = matched.uprn;
+          if (!street && matched.street) street = matched.street;
+          if (!city && matched.city) city = matched.city;
+        }
+      } catch (error) {
+        console.warn({
+          msg: "OS Places UPRN lookup failed during backfill",
+          userId: user.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
 
     const addressKey = buildAddressKey({
       councilSlug: validCouncilSlug || "pending",
-      uprn: user.uprn,
+      uprn,
       postcode: normalizedPostcode,
       houseNumber: normalizedHouse,
     });
@@ -74,6 +111,9 @@ async function backfillUsers(apply: boolean) {
     if ((validCouncilSlug ?? null) !== (user.councilSlug ?? null)) {
       changes.push("councilSlug");
     }
+    if ((uprn ?? null) !== (user.uprn ?? null)) changes.push("uprn");
+    if ((street ?? null) !== (user.street ?? null)) changes.push("street");
+    if ((city ?? null) !== (user.city ?? null)) changes.push("city");
     if (addressKey !== user.addressKey) changes.push("addressKey");
     if (manageToken !== user.manageToken) changes.push("manageToken");
 
@@ -85,6 +125,7 @@ async function backfillUsers(apply: boolean) {
       msg: apply ? "Updating user record" : "Would update user record",
       userId: user.id,
       councilSlug: validCouncilSlug ?? "unresolved",
+      hasUprn: Boolean(uprn),
       changes,
     });
 
@@ -96,6 +137,9 @@ async function backfillUsers(apply: boolean) {
           postcode: normalizedPostcode,
           houseNumber: normalizedHouse,
           councilSlug: validCouncilSlug,
+          uprn,
+          street,
+          city,
           addressKey,
           manageToken,
           updatedAt: new Date(),

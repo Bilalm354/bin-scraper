@@ -58,13 +58,22 @@ export async function fetchViaUkBinCollection(
     );
   }
 
+  const cleanUprn = uprn?.trim() || "";
+  if (council.requiresUprn && !cleanUprn) {
+    throw new Error(`UPRN is required for council "${council.councilSlug}"`);
+  }
+
+  const targetUrl = council.urlTemplate
+    ? council.urlTemplate.replace("{uprn}", encodeURIComponent(cleanUprn))
+    : council.defaultUrl;
+
   const workerPath = resolveWorkerScriptPath();
   const args = [
     workerPath,
     "--module",
     council.ukbcdModule,
     "--url",
-    council.defaultUrl,
+    targetUrl,
     "--from-date",
     fromDate,
   ];
@@ -75,8 +84,8 @@ export async function fetchViaUkBinCollection(
   if (houseNumber) {
     args.push("--number", houseNumber);
   }
-  if (uprn) {
-    args.push("--uprn", uprn);
+  if (cleanUprn) {
+    args.push("--uprn", cleanUprn);
   }
   if (council.skipGetUrl) {
     args.push("--skip-get-url");

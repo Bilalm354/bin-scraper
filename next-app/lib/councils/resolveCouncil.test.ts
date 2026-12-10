@@ -28,6 +28,12 @@ describe("UK Councils Registry & Resolver", () => {
     const camden = findCouncilBySlug("camden");
     expect(camden?.providerMode).toBe("api");
     expect(camden?.requiresUprn).toBe(false);
+
+    const pembrokeshire = findCouncilBySlug("pembrokeshire");
+    expect(pembrokeshire?.requiresUprn).toBe(true);
+    expect(pembrokeshire?.urlTemplate).toBe(
+      "https://nearest.pembrokeshire.gov.uk/property/{uprn}"
+    );
   });
 
   it("maps legacy CouncilWebsites URLs to canonical council slugs", () => {

@@ -7,11 +7,27 @@ const stHelensCouncil: CouncilEntry = {
   onsCode: "E08000013",
   ukbcdModule: "StHelensBC",
   defaultUrl: "https://www.sthelens.gov.uk/",
+  urlTemplate: null,
   requiresPostcode: true,
   requiresHouseNumber: true,
   requiresUprn: false,
   requiresWebDriver: true,
   skipGetUrl: true,
+  providerMode: "ukbcd",
+};
+
+const pembrokeshireCouncil: CouncilEntry = {
+  councilSlug: "pembrokeshire",
+  name: "Pembrokeshire",
+  onsCode: "W06000009",
+  ukbcdModule: "PembrokeshireCountyCouncil",
+  defaultUrl: "https://nearest.pembrokeshire.gov.uk",
+  urlTemplate: "https://nearest.pembrokeshire.gov.uk/property/{uprn}",
+  requiresPostcode: false,
+  requiresHouseNumber: false,
+  requiresUprn: true,
+  requiresWebDriver: false,
+  skipGetUrl: false,
   providerMode: "ukbcd",
 };
 
@@ -21,6 +37,7 @@ const bostonCouncil: CouncilEntry = {
   onsCode: "E07000136",
   ukbcdModule: null,
   defaultUrl: "https://www.boston.gov.uk/findwastecollections",
+  urlTemplate: null,
   requiresPostcode: true,
   requiresHouseNumber: true,
   requiresUprn: false,
@@ -43,6 +60,50 @@ describe("ukBinCollectionProvider", () => {
       )
     ).rejects.toThrow("disabled");
     expect(fakeRunner).not.toHaveBeenCalled();
+  });
+
+  it("requires UPRN and formats urlTemplate for path-UPRN councils like Pembrokeshire", async () => {
+    const fakeRunner = jest.fn().mockResolvedValue({
+      stdout: JSON.stringify({
+        ok: true,
+        collections: [
+          {
+            collectionDate: "2026-12-17",
+            binTypes: ["Food Caddy"],
+          },
+        ],
+      }),
+      stderr: "",
+    });
+
+    await expect(
+      fetchViaUkBinCollection(
+        {
+          council: pembrokeshireCouncil,
+          postcode: "SA37 0AA",
+          houseNumber: "1",
+        },
+        fakeRunner
+      )
+    ).rejects.toThrow("UPRN is required");
+
+    const res = await fetchViaUkBinCollection(
+      {
+        council: pembrokeshireCouncil,
+        postcode: "SA37 0AA",
+        houseNumber: "1",
+        uprn: "100100278790",
+        fromDate: "2026-12-10",
+      },
+      fakeRunner
+    );
+
+    const [, args] = fakeRunner.mock.calls[0];
+    const urlIdx = args.indexOf("--url");
+    expect(args[urlIdx + 1]).toBe(
+      "https://nearest.pembrokeshire.gov.uk/property/100100278790"
+    );
+    expect(res[0].collectionDate).toBe("2026-12-17");
   });
 
   it("parses worker JSON output into NormalizedCollection[]", async () => {
