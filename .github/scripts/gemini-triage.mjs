@@ -132,7 +132,7 @@ async function main() {
   const githubToken = process.env.GITHUB_TOKEN?.trim();
   const repo = process.env.GITHUB_REPOSITORY?.trim();
   const issueNumber = process.env.ISSUE_NUMBER?.trim();
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
   if (!geminiApiKey) {
     console.log(
