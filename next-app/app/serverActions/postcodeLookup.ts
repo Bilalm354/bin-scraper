@@ -1,5 +1,9 @@
 "use server";
 
+import {
+  hasFreeCouncilAddressAdapter,
+  lookupCouncilAddresses,
+} from "@/lib/councils/councilAddressAdapters";
 import { lookupAddressesByPostcode } from "@/lib/councils/resolveAddressUprn";
 import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
 import { tryNormalizeUkPostcode } from "@/lib/normalize";
@@ -20,6 +24,7 @@ export interface PostcodeLookupResponse {
   councilSlug: string | null;
   supportLevel: CouncilSupportLevel;
   requiresUprn: boolean;
+  addressSource: "council" | "os_places" | "none";
   addresses: PostcodeAddressOption[];
 }
 
@@ -35,12 +40,28 @@ export async function postcodeLookupAction(
   }
 
   try {
-    const [result, osAddresses] = await Promise.all([
-      lookupCouncilByPostcode(normalized),
-      lookupAddressesByPostcode(normalized).catch(() => []),
-    ]);
+    const result = await lookupCouncilByPostcode(normalized);
+    const councilSlug = result.council?.councilSlug ?? null;
 
-    const addresses: PostcodeAddressOption[] = osAddresses.map((addr) => ({
+    let addressSource: "council" | "os_places" | "none" = "none";
+    let candidates =
+      councilSlug && hasFreeCouncilAddressAdapter(councilSlug)
+        ? await lookupCouncilAddresses(councilSlug, normalized).catch(() => [])
+        : [];
+
+    if (candidates.length > 0) {
+      addressSource = "council";
+    } else {
+      const osCandidates = await lookupAddressesByPostcode(normalized).catch(
+        () => []
+      );
+      if (osCandidates.length > 0) {
+        candidates = osCandidates;
+        addressSource = "os_places";
+      }
+    }
+
+    const addresses: PostcodeAddressOption[] = candidates.map((addr) => ({
       uprn: addr.uprn,
       label: addr.address,
       houseNumber: addr.houseNumber,
@@ -55,6 +76,7 @@ export async function postcodeLookupAction(
         councilSlug: null,
         supportLevel: "coming_soon",
         requiresUprn: false,
+        addressSource,
         addresses,
       };
     }
@@ -67,6 +89,7 @@ export async function postcodeLookupAction(
       supportLevel:
         result.council.providerMode === "recurrence" ? "recurrence" : "auto",
       requiresUprn: result.council.requiresUprn,
+      addressSource,
       addresses,
     };
   } catch (error) {

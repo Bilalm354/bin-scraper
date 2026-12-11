@@ -3,6 +3,10 @@ import { eq } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import { usersTable } from "../db/schema";
 import {
+  hasFreeCouncilAddressAdapter,
+  lookupCouncilAddresses,
+} from "../lib/councils/councilAddressAdapters";
+import {
   lookupAddressesByPostcode,
   matchAddressByHouseNumber,
   type OsAddressCandidate,
@@ -21,7 +25,7 @@ import {
 
 async function backfillUsers(apply: boolean) {
   const users = await db.select().from(usersTable);
-  const osAddressCache = new Map<string, OsAddressCandidate[]>();
+  const addressCache = new Map<string, OsAddressCandidate[]>();
 
   console.log({
     msg: "Loaded users for backfill",
@@ -69,12 +73,48 @@ async function backfillUsers(apply: boolean) {
     let street = user.street?.trim() || null;
     let city = user.city?.trim() || null;
 
+    if (
+      !uprn &&
+      validPostcode &&
+      validCouncilSlug &&
+      hasFreeCouncilAddressAdapter(validCouncilSlug)
+    ) {
+      try {
+        const cacheKey = `${validCouncilSlug}:${validPostcode}`;
+        let candidates = addressCache.get(cacheKey);
+        if (!candidates) {
+          candidates = await lookupCouncilAddresses(
+            validCouncilSlug,
+            validPostcode
+          );
+          addressCache.set(cacheKey, candidates);
+        }
+        const matched = matchAddressByHouseNumber(candidates, {
+          houseNumber: normalizedHouse,
+          street,
+        });
+        if (matched) {
+          uprn = matched.uprn;
+          if (!street && matched.street) street = matched.street;
+          if (!city && matched.city) city = matched.city;
+        }
+      } catch (error) {
+        console.warn({
+          msg: "Free council address lookup failed during backfill",
+          userId: user.id,
+          councilSlug: validCouncilSlug,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
     if (!uprn && validPostcode && process.env.OS_PLACES_API_KEY?.trim()) {
       try {
-        let candidates = osAddressCache.get(validPostcode);
+        const osCacheKey = `os:${validPostcode}`;
+        let candidates = addressCache.get(osCacheKey);
         if (!candidates) {
           candidates = await lookupAddressesByPostcode(validPostcode);
-          osAddressCache.set(validPostcode, candidates);
+          addressCache.set(osCacheKey, candidates);
         }
         const matched = matchAddressByHouseNumber(candidates, {
           houseNumber: normalizedHouse,
