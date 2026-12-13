@@ -4,14 +4,14 @@
 
 ## 1. Non-Negotiable Safety & Privacy Rules
 
-1. **Zero unintentional SMS:** Test SMS may **only** be sent to the owner (`07700900999` / `447700900999`). `SMS_MODE` defaults to `dry-run`; `test` enforces `SMS_TEST_ALLOWLIST`; `live` requires `NODE_ENV=production` and is guarded by DB-level uniqueness (`notification_logs_live_sent_unique`).
+1. **Zero unintentional SMS:** Test SMS may **only** be sent to the owner's number, which lives only in the `SMS_TEST_ALLOWLIST` environment variable (never in the repo). `SMS_MODE` defaults to `dry-run`; `test` enforces `SMS_TEST_ALLOWLIST`; `live` requires `NODE_ENV=production` and is guarded by DB-level uniqueness (`notification_logs_live_sent_unique`).
 2. **No anti-bot bypassing:** Never bypass CAPTCHAs or Cloudflare Turnstile (e.g. `BostonBoroughCouncil` is blocked in both TS and `workers/uk_bin_worker.py`). Use deterministic recurrence rules + UK bank holiday overrides.
-3. **Zero PII outside Supabase:** Never log names, phones, emails, house numbers, or full postcodes in application logs, Discord notifications, or GitHub Issues (only user IDs, masked tails like `••••4740`, postcode outcodes, and council slugs).
+3. **Zero PII outside Supabase:** Never log names, phones, emails, house numbers, or full postcodes in application logs, Discord notifications, or GitHub Issues (only user IDs, masked tails like `••••1234`, postcode outcodes, and council slugs).
 4. **Supabase RLS locked:** All public tables keep Row Level Security enabled with PostgREST `anon` and `authenticated` privileges revoked; access happens strictly server-side over Postgres.
 
 ## 2. Architecture & Live State (Snapshot: Dec 11, 2026)
 
-- **Codebase & Production on `main`:** PRs **#9–#12** merged; Next.js upgraded to `15.5.29` / React `^19.1.10` (`05c53e6`) to resolve Vercel `CVE-2025-66478`; Gemini triage default model updated to `gemini-3.5-flash-lite` (`8377445`). Vercel Production (`www.binday.org`) is live and `READY` in **`SMS_MODE=live`** (`preview` and `development` remain on `SMS_MODE=test` with `SMS_TEST_ALLOWLIST=447700900999`).
+- **Codebase & Production on `main`:** PRs **#9–#12** merged; Next.js upgraded to `15.5.29` / React `^19.1.10` (`05c53e6`) to resolve Vercel `CVE-2025-66478`; Gemini triage default model updated to `gemini-3.5-flash-lite` (`8377445`). Vercel Production (`www.binday.org`) is live and `READY` in **`SMS_MODE=live`** (`preview` and `development` remain on `SMS_MODE=test` with `SMS_TEST_ALLOWLIST` set to the owner's number).
 - **Database (`0001_v2_foundation.sql` applied):**
   - All `8` tables exist with RLS enabled (`users`, `upcoming_collections`, `recurrence_rules`, `holiday_overrides`, `notification_logs`, `feedback_reports`, `sms_verifications`, `sync_runs`).
   - `users."houseNumber"` migrated losslessly from `integer` to `text`.
@@ -44,7 +44,7 @@
 | `ADMIN_PASSWORD` | Unused | Required (`/admin`) | **Auto-generated & encrypted on Vercel** (verified `/admin` login). |
 | `NEXT_PUBLIC_APP_URL` | Unused | Required (`https://binday.org`) | **Set on Vercel** (`https://binday.org`, verified in SMS links). |
 | `SMS_MODE` | Keep `dry-run` | `live` | **`live` on Vercel Production**; Preview & Development stay on `test`. |
-| `SMS_TEST_ALLOWLIST` | Unused | `447700900999` | **Set on Vercel** (enforced whenever `SMS_MODE=test`). |
+| `SMS_TEST_ALLOWLIST` | Unused | Owner's number (E.164, no `+`) | **Set on Vercel** (enforced whenever `SMS_MODE=test`). |
 | `DISCORD_SIGNUPS_WEBHOOK_URL` | Unused | Optional | Optional webhook override (bot token fallback active). |
 | `DISCORD_SENT_WEBHOOK_URL` | Unused | Optional | Optional zero-PII sent logs. |
 | `DISCORD_TEST_WEBHOOK_URL` | Unused | Optional | Optional dry-run/blocked SMS logs. |
@@ -55,10 +55,10 @@
 
 ## 4. Phase 2 — Go-Live Checklist
 
-1. **Provision remaining secrets into GitHub Secrets & Vercel Production:** **Done** (`GEMINI_API_KEY` in GitHub Secrets; `CRON_SECRET`, `OTP_SECRET`, `ADMIN_PASSWORD` encrypted on Vercel; `SMS_MODE=live` on Production / `test` on Preview & Dev, `SMS_TEST_ALLOWLIST=447700900999`, `NEXT_PUBLIC_APP_URL=https://binday.org`).
+1. **Provision remaining secrets into GitHub Secrets & Vercel Production:** **Done** (`GEMINI_API_KEY` in GitHub Secrets; `CRON_SECRET`, `OTP_SECRET`, `ADMIN_PASSWORD` encrypted on Vercel; `SMS_MODE=live` on Production / `test` on Preview & Dev, `SMS_TEST_ALLOWLIST` = owner's number, `NEXT_PUBLIC_APP_URL=https://binday.org`).
 2. **Seed Boston recurrence rules & holiday overrides:** **Done** (`8` recurrence rules across both active addresses + `3` verified Christmas 2026 / New Year 2027 holiday overrides).
 3. **Run live GitHub Actions checks:** **Done** (`Sync Bin Schedules` verified across all `11` active councils with exit `0`; `AI Issue Triage (Gemini)` triaged test issue `#13` on `gemini-3.5-flash-lite` and issue was closed).
-4. **End-to-end test in `SMS_MODE=test` (only `07700900999` allowlisted):** **Done** (`/api/cron/send-reminders` sent `1` SMS to `••••4740` and blocked `4` others; SMS OTP allowlist/delivery + `NW1 6XE` lookup verified; `/r/[token]` pause/resume/feedback verified; `/admin` login & dashboard verified).
+4. **End-to-end test in `SMS_MODE=test` (only the owner's number allowlisted):** **Done** (`/api/cron/send-reminders` sent `1` SMS to the owner and blocked `4` others; SMS OTP allowlist/delivery + `NW1 6XE` lookup verified; `/r/[token]` pause/resume/feedback verified; `/admin` login & dashboard verified).
 5. **Handle waiting users & bad test data:** **Done (`17/18` active; `1` needs house confirmation)** — Deleted `IDs 17, 20, 23`; resolved `7` UPRNs automatically (`city-of-bristol`, `south-oxfordshire`, `north-northamptonshire`, `pembrokeshire`, `north-lincolnshire`, `west-suffolk` ×2) via official non-CAPTCHA endpoints and activated all `10` verified sync-ready users (`IDs 6, 7, 9, 14, 15, 16, 18, 21, 22, 24`). Only `rochdale` (`userId: 19`) remains inactive because its stored legacy `houseNumber` did not match any property in Rochdale's LLPG for that postcode.
 6. **Flip `SMS_MODE=live` & go live:** **Done** — Set `SMS_MODE=live` on Vercel Production only (`preview`/`development` remain `test`), redeployed `www.binday.org` (`READY`), and verified active-only `Sync Bin Schedules` exited `0` (`failureCount: 0`). First live reminder batch targets Mon `2026-12-14` Boston collections on Sun `2026-12-13` at `18:30 UTC`.
 

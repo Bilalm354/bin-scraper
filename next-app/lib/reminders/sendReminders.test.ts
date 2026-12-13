@@ -11,7 +11,7 @@ describe("sendReminders", () => {
   beforeEach(() => {
     process.env = { ...originalEnv };
     process.env.SMS_MODE = "test";
-    process.env.SMS_TEST_ALLOWLIST = "447700900999";
+    process.env.SMS_TEST_ALLOWLIST = "447700900123";
     process.env.VOODOO_SMS_API_KEY = "test-key";
     process.env.NEXT_PUBLIC_APP_URL = "https://binday.org";
   });
@@ -23,7 +23,7 @@ describe("sendReminders", () => {
   const makeUsers = (): ReminderCandidateUser[] => [
     {
       id: 1,
-      phone: "447700900999",
+      phone: "447700900123",
       addressKey: "boston:sw1a1aa:1",
       councilSlug: "boston",
       councilWebsite: null,

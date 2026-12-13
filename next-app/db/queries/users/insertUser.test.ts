@@ -4,7 +4,7 @@ describe.skip("insertUser", () => {
   it("inserts user", async () => {
     await insertUser({
       fullName: "full name",
-      phone: "447700900999",
+      phone: "447700900123",
       emailAddress: "fake@email.com",
       houseNumber: "1",
       isActive: false,
