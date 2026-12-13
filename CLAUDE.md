@@ -1,0 +1,82 @@
+# CLAUDE.md
+
+Guidance for Claude Code and other coding agents working in this repository.
+The living project spec is `docs/SPEC.md`. Read it before changing sync, SMS, or secrets code.
+
+## What this repo is
+
+Bin Day (binday.org): a service that texts UK households the night before their bin collection.
+
+- `next-app/`: Next.js 15 app (App Router), deployed on Vercel. Contains the web pages, sign-up flow, admin dashboard, reminder cron, and the schedule-sync script.
+- `workers/`: Python worker (`uk_bin_worker.py`) that wraps the `uk-bin-collection` library for councils that need a browser. Pinned in `workers/requirements.txt`.
+- `.github/workflows/`: CI, the daily schedule sync, and AI issue triage.
+- `docs/SPEC.md`: safety rules, environment matrix, and live rollout state.
+
+## Commands
+
+Run from `next-app/` unless noted. Use yarn (the lockfile is `yarn.lock`).
+
+```bash
+yarn install --frozen-lockfile
+yarn typecheck          # tsc --noEmit
+yarn lint
+yarn test               # jest, *.test.ts
+yarn build
+yarn sync:schedules     # needs DATABASE_URL; SELENIUM_REMOTE_URL for browser councils
+yarn db:push            # drizzle-kit push, local dev DB
+```
+
+From the repo root:
+
+```bash
+python3 -m unittest discover -s workers
+node --test .github/scripts/gemini-triage.test.mjs
+```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, Jest, the Python tests, the Gemini script tests, and the Next.js build. A change is not done until these pass locally or in CI.
+
+## Non-negotiable rules
+
+These come from `docs/SPEC.md` section 1. Do not weaken them.
+
+1. **No unintended SMS.** `SMS_MODE` is `dry-run`, `test`, or `live`. `test` only sends to `SMS_TEST_ALLOWLIST`. Never send real SMS from GitHub Actions. Never call the SMS provider from a script or test.
+2. **No CAPTCHA or bot-protection bypass.** Councils that block automation are handled with deterministic recurrence rules and holiday overrides, not workarounds.
+3. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes.
+4. **Row Level Security stays on.** Every public table has RLS enabled, and `anon` and `authenticated` have no privileges. All access goes through the server.
+
+## Schedule sync
+
+- `scripts/syncSchedules.ts` fetches collections per address, validates them with `lib/schedules/validateSchedule.ts`, and writes `upcoming_collections`, `sync_runs`, and the legacy user fields.
+- Validation judges the **pattern** of dates, not only the first one. A single off-weekday date followed by usual-day dates is accepted with a notice. Every date off-pattern is an `anomaly`. A status other than `ok` on an active user's council fails the run and opens a GitHub issue.
+- Cached dates that the council no longer lists are removed, within the window the provider just returned.
+- Festive period (18 Dec to 16 Jan) and UK bank holidays (±7 days) widen the allowance for weekday changes.
+
+### How the sync is started
+
+- **Primary:** Vercel Cron calls `/api/cron/trigger-sync` at 05:15 and 15:45 UTC. That route dispatches the `sync-schedules.yml` workflow using `GITHUB_TOKEN`.
+- **Backup:** GitHub's own schedule runs at 06:17 and 16:43 UTC. A guard job skips it if a run succeeded or is running in the last 5 hours.
+- A `concurrency` group stops two syncs from overlapping.
+
+Do not move the sync onto Vercel functions. It needs Python and Chrome (Selenium), and Vercel functions have neither.
+
+## Secrets and configuration
+
+- Secrets are never committed. `next-app/.env.example` lists variable names only. Keep it in sync when adding a variable.
+- GitHub Actions secrets and Vercel environment variables are separate stores. A variable used by both must be set in both.
+- `CRON_SECRET` protects every `/api/cron/*` route. Keep the bearer check and use the timing-safe comparison already in the route files.
+- Do not paste secret values into issues, PRs, commit messages, or chat.
+
+## Working conventions
+
+- Branch: develop on the branch the task names. Merge to `main` only when asked. Pushing to `main` deploys to Vercel production.
+- Commit messages use Conventional Commits (`feat:`, `fix:`, `docs:`), with a short subject and a body explaining why.
+- Tests sit next to the code they cover (`*.test.ts`, `*.test.mjs`, `test_*.py`). New behaviour needs a test, and a bug fix needs a test that fails without the fix.
+- Keep changes small and scoped. Do not reformat unrelated files.
+- Do not create pull requests unless asked.
+
+## Gotchas
+
+- The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
+- Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
+- The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.
+- `BostonBoroughCouncil` is protected by bot checks and is blocked in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Do not try to scrape it; use the recurrence rules.
