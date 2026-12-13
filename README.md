@@ -1,6 +1,12 @@
 # Bin Day — Automated UK Waste Collection SMS Reminders
 
+**▶ Live: [binday.org](https://www.binday.org)** (UK postcodes)
+
 Bin Day tells UK residents exactly which bin(s) to put out the evening before collection day — via a concise, single-segment SMS with a one-tap link to report wrong reminders, pause alerts, or erase personal data.
+
+Next.js 15 · React 19 · TypeScript · Supabase Postgres (Drizzle) · Python (`uk-bin-collection`, Selenium) · GitHub Actions · Vercel Cron · Gemini API · Jest
+
+**Status (Dec 2026):** live in production, texting real households across 11 councils every evening, with daily schedule syncs and zero sync failures.
 
 See [`docs/SPEC.md`](docs/SPEC.md) for live rollout status, environment/secrets setup, and the future roadmap.
 
@@ -79,5 +85,5 @@ node --test .github/scripts/gemini-triage.test.mjs
    yarn users:backfill --apply
    ```
 3. Configure Vercel & GitHub Secrets (`DATABASE_URL` via Supabase **Session pooler** IPv4 URI, `VOODOO_SMS_API_KEY`, `CRON_SECRET`, `OTP_SECRET`, `ADMIN_PASSWORD`, `GEMINI_API_KEY`, optional `OS_PLACES_API_KEY`, Discord webhooks).
-4. Keep `SMS_MODE=test` and `SMS_TEST_ALLOWLIST=447700900999` for initial end-to-end verification before setting `SMS_MODE=live` in Vercel production.
+4. Keep `SMS_MODE=test` and `SMS_TEST_ALLOWLIST=<your own number, e.g. 4477…>` for initial end-to-end verification before setting `SMS_MODE=live` in Vercel production.
 5. Seed Boston recurrence rules & holiday overrides via `/admin` and uncomment the daily schedule in `.github/workflows/sync-schedules.yml`.
