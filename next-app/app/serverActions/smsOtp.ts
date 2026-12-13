@@ -53,7 +53,7 @@ export async function requestSignupOtp({
     return {
       ok: false,
       error:
-        "Enter a valid UK mobile number (e.g. 07478304740 or +447478304740).",
+        "Enter a valid UK mobile number (e.g. 07700900123 or +447700900123).",
     };
   }
 

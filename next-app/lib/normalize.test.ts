@@ -12,8 +12,8 @@ import {
 
 describe("stripInvisibleChars", () => {
   it("strips directional formatting marks like U+202C and trims whitespace", () => {
-    expect(stripInvisibleChars("  447478304740\u202C \u200B ")).toBe(
-      "447478304740"
+    expect(stripInvisibleChars("  447700900123\u202C \u200B ")).toBe(
+      "447700900123"
     );
     expect(stripInvisibleChars("\uFEFF12\u00A0High\u200E Street")).toBe(
       "12 High Street"
@@ -23,11 +23,11 @@ describe("stripInvisibleChars", () => {
 
 describe("normalizeUkPhone", () => {
   it("normalizes 07, +447, 00447, 447, and +44 (0)7 formats to 447xxxxxxxxx", () => {
-    expect(normalizeUkPhone("07478304740")).toBe("447478304740");
-    expect(normalizeUkPhone("+44 7478 304 740")).toBe("447478304740");
-    expect(normalizeUkPhone("00447478304740")).toBe("447478304740");
-    expect(normalizeUkPhone("447478304740")).toBe("447478304740");
-    expect(normalizeUkPhone("+44 (0)7478-304-740")).toBe("447478304740");
+    expect(normalizeUkPhone("07700900123")).toBe("447700900123");
+    expect(normalizeUkPhone("+44 7700 900 123")).toBe("447700900123");
+    expect(normalizeUkPhone("00447700900123")).toBe("447700900123");
+    expect(normalizeUkPhone("447700900123")).toBe("447700900123");
+    expect(normalizeUkPhone("+44 (0)7700-900-123")).toBe("447700900123");
   });
 
   it("handles trailing invisible Unicode characters (e.g. U+202C from Contacts)", () => {
@@ -46,8 +46,8 @@ describe("normalizeUkPhone", () => {
 
 describe("maskPhoneForDisplay", () => {
   it("masks all but last 4 digits", () => {
-    expect(maskPhoneForDisplay("447478304740")).toBe("••••4740");
-    expect(maskPhoneForDisplay("07478304740\u202C")).toBe("••••4740");
+    expect(maskPhoneForDisplay("447700900123")).toBe("••••0123");
+    expect(maskPhoneForDisplay("07700900123\u202C")).toBe("••••0123");
     expect(maskPhoneForDisplay("12")).toBe("••••");
   });
 });

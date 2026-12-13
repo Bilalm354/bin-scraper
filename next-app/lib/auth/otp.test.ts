@@ -16,7 +16,7 @@ describe("OTP auth helpers", () => {
   });
 
   it("hashes phones and verifies matching OTP codes in constant time", () => {
-    const phoneHash = hashPhoneForOtp("447478304740", secret);
+    const phoneHash = hashPhoneForOtp("447700900123", secret);
     const code = "482913";
     const expectedHash = hashOtpCode(phoneHash, code, secret);
 

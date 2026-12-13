@@ -52,7 +52,7 @@ describe("sendSms safety guardrails", () => {
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = await sendSms({
-      to: "07478304740",
+      to: "07700900123",
       message: "Test reminder",
       userId: 1,
     });
@@ -71,7 +71,7 @@ describe("sendSms safety guardrails", () => {
 
   it("blocks recipients not on SMS_TEST_ALLOWLIST in test mode", async () => {
     process.env.SMS_MODE = "test";
-    process.env.SMS_TEST_ALLOWLIST = "447478304740";
+    process.env.SMS_TEST_ALLOWLIST = "447700900123";
     process.env.VOODOO_SMS_API_KEY = "test-key";
 
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
@@ -97,7 +97,7 @@ describe("sendSms safety guardrails", () => {
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = await sendSms({
-      to: "07478304740",
+      to: "07700900123",
       message: "Hello",
       userId: 1,
     });
@@ -110,7 +110,7 @@ describe("sendSms safety guardrails", () => {
 
   it("sends to allowlisted number in test mode with proper headers and normalized phone", async () => {
     process.env.SMS_MODE = "test";
-    process.env.SMS_TEST_ALLOWLIST = "07478304740";
+    process.env.SMS_TEST_ALLOWLIST = "07700900123";
     process.env.VOODOO_SMS_API_KEY = "voodoo-secret";
 
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
@@ -122,7 +122,7 @@ describe("sendSms safety guardrails", () => {
     global.fetch = mockFetch as unknown as typeof fetch;
 
     const result = await sendSms({
-      to: "+44 7478 304 740\u202C",
+      to: "+44 7700 900 123\u202C",
       message: "Bin Day: Tomorrow - Blue Bin",
       userId: 1,
       collectionDate: "2026-12-14",
@@ -144,7 +144,7 @@ describe("sendSms safety guardrails", () => {
     });
     expect(JSON.parse(init.body as string)).toEqual({
       from: "Bin Day",
-      to: "447478304740",
+      to: "447700900123",
       msg: "Bin Day: Tomorrow - Blue Bin",
     });
 
@@ -157,7 +157,7 @@ describe("sendSms safety guardrails", () => {
     (process.env as Record<string, string | undefined>).NODE_ENV = "test";
 
     await expect(
-      sendSms({ to: "07478304740", message: "Hi" })
+      sendSms({ to: "07700900123", message: "Hi" })
     ).rejects.toThrow("Refusing to send live SMS outside NODE_ENV=production");
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -175,7 +175,7 @@ describe("sendSms safety guardrails", () => {
     }) as unknown as typeof fetch;
 
     await expect(
-      sendSms({ to: "07478304740", message: "Hi" })
+      sendSms({ to: "07700900123", message: "Hi" })
     ).rejects.toThrow("Voodoo SMS HTTP 401");
 
     global.fetch = jest.fn().mockResolvedValue({
@@ -185,7 +185,7 @@ describe("sendSms safety guardrails", () => {
     }) as unknown as typeof fetch;
 
     await expect(
-      sendSms({ to: "07478304740", message: "Hi" })
+      sendSms({ to: "07700900123", message: "Hi" })
     ).rejects.toThrow("Insufficient credits");
   });
 });

@@ -24,7 +24,7 @@ export const signUpSchema = z.object({
     .string()
     .refine(
       (v) => tryNormalizeUkPhone(v) !== null,
-      "Phone number must be a valid UK mobile (e.g. 07478304740 or +447478304740)"
+      "Phone number must be a valid UK mobile (e.g. 07700900123 or +447700900123)"
     ),
   houseNumber: z
     .string()

@@ -18,7 +18,7 @@ describe("createOrUpdateIssue", () => {
 
   it("redacts accidental phone numbers or emails before posting", () => {
     expect(
-      redactPotentialPii("User 07478304740 and test@example.com failed")
+      redactPotentialPii("User 07700900123 and test@example.com failed")
     ).toBe("User [REDACTED_PHONE] and [REDACTED_EMAIL] failed");
   });
 
