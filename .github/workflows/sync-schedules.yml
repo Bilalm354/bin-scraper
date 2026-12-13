@@ -9,18 +9,54 @@ on:
         default: false
         type: boolean
   schedule:
-    # Off the top of the hour: GitHub delays (sometimes by many hours) or drops
-    # scheduled runs at :00 when its runners are busy. The afternoon run is a
-    # backup that refreshes schedules before the evening reminder SMS.
-    - cron: "17 5 * * *" # Daily 05:17 UTC
-    - cron: "43 15 * * *" # Daily 15:43 UTC
+    # Primary trigger: Vercel Cron calls /api/cron/trigger-sync at 05:15 and
+    # 15:45 UTC, which starts this workflow on time via workflow_dispatch.
+    # These GitHub schedules are a backup an hour later. GitHub can start
+    # them hours late, and the guard job skips them if a run already happened.
+    - cron: "17 6 * * *" # Daily 06:17 UTC (backup)
+    - cron: "43 16 * * *" # Daily 16:43 UTC (backup, before 18:30 reminders)
 
 permissions:
+  actions: read
   contents: read
   issues: write
 
+# Never run two syncs at once.
+concurrency:
+  group: sync-schedules
+  cancel-in-progress: false
+
 jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Skip backup run if a sync already ran recently
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          since=$(date -u -d '-5 hours' +%Y-%m-%dT%H:%M:%SZ)
+          recent=$(gh api "repos/${{ github.repository }}/actions/workflows/sync-schedules.yml/runs?created=>=${since}&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${RUN_ID}) | select(.conclusion == \"success\" or .status != \"completed\")] | length") || recent=0
+          if [ "${recent:-0}" -gt 0 ]; then
+            echo "A sync already ran or is running since ${since}; skipping this backup run." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No sync since ${since}; running the backup." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
   sync:
+    needs: guard
+    if: needs.guard.outputs.skip != 'true'
     timeout-minutes: 45
     runs-on: ubuntu-24.04
     services:
