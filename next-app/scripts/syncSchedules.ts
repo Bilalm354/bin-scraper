@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -21,6 +21,7 @@ import {
   type BankHolidayEvent,
 } from "../lib/schedules/bankHolidays";
 import { validateSchedule } from "../lib/schedules/validateSchedule";
+import { writeRunSummary } from "../lib/github/writeRunSummary";
 
 function getUkTodayIso(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -156,6 +157,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
   const failedCouncils = new Map<string, string>();
   const councilResults: CouncilSyncResult[] = [];
   let syncedAddressCount = 0;
+  const notices: Array<{ councilSlug: string; notice: string }> = [];
 
   for (const group of groupsByAddress.values()) {
     const addrStart = Date.now();
@@ -228,6 +230,9 @@ async function runSync(includeInactive: boolean): Promise<number> {
               `- **Reason:** ${validation.reason ?? "Unknown"}`,
               `- **Affected active users:** ${group.userIds.length}`,
               `- **Checked on (UK date):** ${todayStr}`,
+              ...(validation.offPatternDates?.length
+                ? [`- **Off-pattern dates:** ${validation.offPatternDates.join(", ")}`]
+                : []),
               "",
               "_Note: All PII has been omitted. Previous cached schedule was preserved rather than overwriting with suspicious data._",
             ].join("\n"),
@@ -270,6 +275,42 @@ async function runSync(includeInactive: boolean): Promise<number> {
               fetchedAt: new Date(),
             },
           });
+      }
+
+      // Remove cached dates the council no longer lists (e.g. a collection moved
+      // from Friday to Saturday), so reminders are not sent for the old date.
+      // Only within the window the provider just returned, so dates beyond its
+      // horizon are kept.
+      const freshDates = validation.validCollections.map((c) => c.collectionDate);
+      const lastFreshDate = freshDates[freshDates.length - 1];
+      if (lastFreshDate) {
+        const removed = await db
+          .delete(upcomingCollectionsTable)
+          .where(
+            and(
+              eq(upcomingCollectionsTable.addressKey, group.addressKey),
+              gte(upcomingCollectionsTable.collectionDate, todayStr),
+              lte(upcomingCollectionsTable.collectionDate, lastFreshDate),
+              notInArray(upcomingCollectionsTable.collectionDate, freshDates)
+            )
+          )
+          .returning({ collectionDate: upcomingCollectionsTable.collectionDate });
+        if (removed.length > 0) {
+          console.warn({
+            msg: "Removed cached collection dates the council no longer lists",
+            councilSlug: council.councilSlug,
+            removedDates: removed.map((r) => r.collectionDate),
+          });
+        }
+      }
+
+      if (validation.notice) {
+        notices.push({ councilSlug: council.councilSlug, notice: validation.notice });
+        console.warn({
+          msg: "Schedule accepted with a one-off weekday change",
+          councilSlug: council.councilSlug,
+          notice: validation.notice,
+        });
       }
 
       // Keep legacy fields & expectedWeekday synchronized cleanly (never mutate isActive)
@@ -473,6 +514,18 @@ async function runSync(includeInactive: boolean): Promise<number> {
     councilResults,
     durationMs: Date.now() - startedAt,
   });
+
+  await writeRunSummary({
+    todayStr,
+    includeInactive,
+    totalAddresses: groupsByAddress.size,
+    syncedAddressCount,
+    failureCount,
+    unresolvedActiveUsers: unresolvedActiveUserIds.length,
+    councilResults,
+    notices,
+    staleCouncils: Array.from(staleCouncils),
+  }).catch(() => {});
 
   // Ensure sql import referenced for drizzle health if needed
   void sql;

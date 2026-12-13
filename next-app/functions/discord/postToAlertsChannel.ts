@@ -1,4 +1,5 @@
 import { getDiscordEnv } from "../../lib/env";
+import { resolveAlertsChannel } from "./resolveAlertsChannel";
 import { DiscordEmbedField, sendDiscordEmbed } from "./sendDiscordEmbed";
 
 export async function postToAlertsChannel({
@@ -12,14 +13,17 @@ export async function postToAlertsChannel({
   fields?: DiscordEmbedField[];
   url?: string;
 }) {
-  const { alertsWebhookUrl, alertsChannelId } = getDiscordEnv();
+  const { alertsWebhookUrl } = getDiscordEnv();
+  const resolved = alertsWebhookUrl ? null : await resolveAlertsChannel();
+  // Alerts that land in the sign-up channel get a prefix so they stand out.
+  const prefix = resolved?.how === "sign-up-fallback" ? "🚨 [ALERT] " : "";
 
   return sendDiscordEmbed({
     webhookUrl: alertsWebhookUrl,
-    channelId: alertsChannelId,
+    channelId: resolved?.channelId,
     embed: {
       color: 0xef4444,
-      title,
+      title: `${prefix}${title}`,
       description: summary,
       url,
       timestamp: new Date().toISOString(),
