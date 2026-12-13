@@ -9,7 +9,7 @@ See [`docs/SPEC.md`](docs/SPEC.md) for live rollout status, environment/secrets 
 ```mermaid
 flowchart LR
   User["Resident Sign-Up (/)\nPostcode Auto-Detect + 6-Digit SMS OTP"] --> DB[(Supabase PostgreSQL\nRLS Locked)]
-  GHA["GitHub Actions Daily Sync\n(05:17 + 15:43 UTC, Zero SMS Secrets)"] --> Providers
+  GHA["GitHub Actions Daily Sync\n(started by Vercel Cron 05:15 + 15:45 UTC, Zero SMS Secrets)"] --> Providers
   subgraph Providers["Unified Provider Layer"]
     API["Direct Council APIs\n(Camden JSON)"]
     ICS["ICS Feeds\n(RFC 5545)"]

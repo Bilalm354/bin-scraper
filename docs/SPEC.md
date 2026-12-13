@@ -50,7 +50,7 @@
 | `DISCORD_TEST_WEBHOOK_URL` | Unused | Optional | Optional dry-run/blocked SMS logs. |
 | `DISCORD_ALERTS_WEBHOOK_URL` / `DISCORD_ALERTS_CHANNEL_ID` | Optional | Optional | Optional. If neither is set, the bot uses the sign-up channel's server: it posts to an existing `#alerts`-like channel, else creates `#bin-alerts` (needs Manage Channels), else posts to the sign-up channel with an `[ALERT]` prefix. Sync results also appear as a job summary and annotations on each Actions run. |
 | `DISCORD_TOKEN` / `DISCORD_NEW_SIGN_UP_CHANNEL_ID` | Set | Set | Set in GitHub & Vercel Production. |
-| `GITHUB_TOKEN` | Built-in (`GITHUB_TOKEN`) | Optional (PAT with `issues:write`) | Lets `/r/[token]` open zero-PII `inaccurate-report` issues. |
+| `GITHUB_TOKEN` | Built-in (`GITHUB_TOKEN`) | **Required** (fine-grained PAT on this repo: `Actions: Read and write`, `Issues: Read and write`) | Lets Vercel Cron (`/api/cron/trigger-sync`, 05:15 + 15:45 UTC) start the `Sync Bin Schedules` workflow on time, and lets `/r/[token]` open zero-PII `inaccurate-report` issues. GitHub's own schedule (06:17 + 16:43 UTC) is a backup that skips itself when a sync already ran in the last 5 hours. |
 | Legacy unused secrets (`CHANNEL_ID`, `HOUSE_NUMBER`, `POSTCODE`) | — | — | Clean up later from GitHub Secrets. |
 
 ## 4. Phase 2 — Go-Live Checklist
