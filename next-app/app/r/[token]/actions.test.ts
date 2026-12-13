@@ -11,7 +11,7 @@ describe("reminder portal service", () => {
   const makeContext = (): ResolvedPortalContext => ({
     user: {
       id: 99,
-      phone: "447700900999",
+      phone: "447700900123",
       postcode: "SW1A 1AA",
       houseNumber: "1",
       uprn: null,
@@ -76,7 +76,7 @@ describe("reminder portal service", () => {
     const view = await loadPortalView("valid-tok", store);
 
     expect(view).toEqual({
-      maskedPhone: "••••4740",
+      maskedPhone: "••••0123",
       outcode: "SW1A",
       councilName: "Boston",
       councilSlug: "boston",
@@ -103,7 +103,7 @@ describe("reminder portal service", () => {
       {
         token: "valid-tok",
         category: "wrong_bin",
-        note: "Should be green bin, call me on 07700900999",
+        note: "Should be green bin, call me on 07700900123",
       },
       {
         store,
@@ -131,7 +131,7 @@ describe("reminder portal service", () => {
     );
     expect(issuePayloads[0].labels).toEqual(["inaccurate-report"]);
     expect(issuePayloads[0].dedupKey).toBe("report:boston:2026-12-14");
-    expect(issuePayloads[0].body).not.toContain("07700900999");
+    expect(issuePayloads[0].body).not.toContain("07700900123");
     expect(issuePayloads[0].body).toContain("[REDACTED_PHONE]");
     expect(alerts).toEqual(["Inaccurate Reminder Reported"]);
   });
