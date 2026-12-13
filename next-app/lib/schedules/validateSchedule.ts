@@ -7,6 +7,37 @@ export interface ScheduleValidationResult {
   reason?: string;
   validCollections: NormalizedCollection[];
   nextWeekday?: number;
+  /** Collection dates (YYYY-MM-DD) that fall off the expected weekday and outside any holiday window. */
+  offPatternDates?: string[];
+  /** Set when the schedule is accepted but contains a one-off off-weekday date worth a warning. */
+  notice?: string;
+}
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+function weekdayName(day: number): string {
+  return WEEKDAY_NAMES[day] ?? String(day);
+}
+
+function weekdayOf(dateStr: string): number {
+  return new Date(parseIsoDateToUtcMs(dateStr)).getUTCDay();
+}
+
+/**
+ * Councils commonly shift rounds for weeks around Christmas and New Year,
+ * well beyond the ±7 days used for other bank holidays.
+ */
+export function isFestivePeriod(dateStr: string): boolean {
+  const monthDay = dateStr.slice(5); // MM-DD
+  return monthDay >= "12-18" || monthDay <= "01-16";
 }
 
 export function validateSchedule({
@@ -95,27 +126,57 @@ export function validateSchedule({
     };
   }
 
-  const nextWeekday = new Date(
-    parseIsoDateToUtcMs(earliest.collectionDate)
-  ).getUTCDay();
+  const nextWeekday = weekdayOf(earliest.collectionDate);
 
-  if (
-    expectedWeekday !== null &&
-    expectedWeekday !== undefined &&
-    nextWeekday !== expectedWeekday &&
-    !isNearBankHoliday(earliest.collectionDate, bankHolidays, 7)
-  ) {
+  if (expectedWeekday === null || expectedWeekday === undefined) {
+    return { status: "ok", validCollections, nextWeekday };
+  }
+
+  // A date is "off pattern" when it is on the wrong weekday and cannot be
+  // explained by a bank holiday or the festive period.
+  const isOffPattern = (dateStr: string) =>
+    weekdayOf(dateStr) !== expectedWeekday &&
+    !isFestivePeriod(dateStr) &&
+    !isNearBankHoliday(dateStr, bankHolidays, 7);
+
+  const offPatternDates = validCollections
+    .map((c) => c.collectionDate)
+    .filter(isOffPattern);
+
+  if (!isOffPattern(earliest.collectionDate)) {
     return {
-      status: "anomaly",
-      reason: `Collection weekday drifted from ${expectedWeekday} to ${nextWeekday} on ${earliest.collectionDate} outside any UK bank holiday`,
+      status: "ok",
       validCollections,
       nextWeekday,
+      ...(offPatternDates.length > 0 ? { offPatternDates } : {}),
+    };
+  }
+
+  // The earliest date is on the wrong weekday. If later dates return to the
+  // expected weekday, it is a one-off change by the council (e.g. a catch-up
+  // collection): trust the council's dates so reminders go out on the right day.
+  // A broken scraper or a permanent re-round moves every date, so that stays an anomaly.
+  const laterOnPattern = validCollections
+    .slice(1)
+    .some((c) => weekdayOf(c.collectionDate) === expectedWeekday);
+
+  const listedDates = offPatternDates.join(", ");
+
+  if (laterOnPattern) {
+    return {
+      status: "ok",
+      validCollections,
+      nextWeekday,
+      offPatternDates,
+      notice: `One-off ${weekdayName(nextWeekday)} collection on ${earliest.collectionDate} (usual day ${weekdayName(expectedWeekday)}); later dates return to the usual day. Off-pattern dates: ${listedDates}`,
     };
   }
 
   return {
-    status: "ok",
+    status: "anomaly",
+    reason: `Collection weekday drifted from ${expectedWeekday} (${weekdayName(expectedWeekday)}) to ${nextWeekday} (${weekdayName(nextWeekday)}) on ${earliest.collectionDate} outside any UK bank holiday, and no later date returns to the usual day. Dates returned: ${validCollections.map((c) => c.collectionDate).join(", ")}`,
     validCollections,
     nextWeekday,
+    offPatternDates,
   };
 }
