@@ -1,0 +1,58 @@
+import { sql } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
+import { db } from "@/db";
+import {
+  buildPublicStats,
+  type PublicStats,
+  type WeeklyCount,
+  type WeeklyMessageCount,
+} from "./publicStats";
+
+/**
+ * Loads aggregate counts for the public homepage. Only counts leave the
+ * database. Messages are live, successfully sent reminders. Bins are the bin
+ * types in each reminder's collection (1 if the collection row is gone).
+ */
+async function loadPublicStats(): Promise<PublicStats> {
+  const [signups, messages] = await Promise.all([
+    db.execute<{ week: string; count: number }>(sql`
+        select to_char(date_trunc('week', created_at), 'YYYY-MM-DD') as week,
+               count(*)::int as count
+        from users
+        group by 1
+      `),
+    db.execute<{ week: string; count: number; bins: number }>(sql`
+        select to_char(date_trunc('week', nl.sent_at), 'YYYY-MM-DD') as week,
+               count(*)::int as count,
+               coalesce(sum(coalesce(array_length(uc.bin_types, 1), 1)), 0)::int as bins
+        from notification_logs nl
+        join users u on u.id = nl.user_id
+        left join upcoming_collections uc
+          on uc.address_key = u.address_key
+         and uc.collection_date = nl.collection_date
+        where nl.mode = 'live' and nl.status = 'sent'
+        group by 1
+      `),
+  ]);
+  return buildPublicStats(
+    [...signups] as WeeklyCount[],
+    [...messages] as WeeklyMessageCount[],
+  );
+}
+
+const cachedLoad = unstable_cache(loadPublicStats, ["public-stats-v1"], {
+  revalidate: 3600,
+});
+
+/** Returns null on failure so the homepage still renders; failures are not cached. */
+export async function getPublicStats(): Promise<PublicStats | null> {
+  try {
+    return await cachedLoad();
+  } catch (error) {
+    console.error(
+      "[public-stats] failed to load:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return null;
+  }
+}
