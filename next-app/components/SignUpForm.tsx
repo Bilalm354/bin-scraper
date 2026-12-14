@@ -42,6 +42,7 @@ export function SignUpForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [lookup, setLookup] = useState<PostcodeLookupResponse | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [selectedAddressUprn, setSelectedAddressUprn] = useState("");
 
   const [otpCode, setOtpCode] = useState("");
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
@@ -72,7 +73,12 @@ export function SignUpForm() {
     },
   });
 
+  const watchedUprn = form.watch("uprn");
+
   async function handlePostcodeCheck(rawPostcode: string) {
+    setSelectedAddressUprn("");
+    form.setValue("uprn", "");
+
     if (!rawPostcode.trim()) {
       setLookup(null);
       return;
@@ -307,6 +313,16 @@ export function SignUpForm() {
                         {...field}
                         onBlur={(e) => {
                           field.onBlur();
+                          const compact = e.target.value
+                            .trim()
+                            .toUpperCase()
+                            .replace(/\s+/g, "");
+                          const prevCompact = lookup?.normalizedPostcode
+                            ?.replace(/\s+/g, "")
+                            .toUpperCase();
+                          if (prevCompact && compact === prevCompact) {
+                            return;
+                          }
                           void handlePostcodeCheck(e.target.value);
                         }}
                       />
@@ -352,10 +368,16 @@ export function SignUpForm() {
                       </Label>
                       <select
                         id="address-picker"
-                        defaultValue=""
+                        value={selectedAddressUprn}
                         onChange={(e) => {
+                          const value = e.target.value;
+                          setSelectedAddressUprn(value);
+                          if (!value) {
+                            form.setValue("uprn", "", { shouldValidate: true });
+                            return;
+                          }
                           const selected = lookup.addresses.find(
-                            (a) => a.uprn === e.target.value
+                            (a) => a.uprn === value
                           );
                           if (!selected) return;
                           if (selected.houseNumber) {
@@ -500,6 +522,13 @@ export function SignUpForm() {
                         {...field}
                       />
                     </FormControl>
+                    {watchedUprn &&
+                    selectedAddressUprn &&
+                    watchedUprn === selectedAddressUprn ? (
+                      <p className="text-xs text-emerald-400">
+                        Matched automatically from council records
+                      </p>
+                    ) : null}
                     <FormMessage />
                   </FormItem>
                 )}
