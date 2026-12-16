@@ -54,7 +54,7 @@ These come from `docs/SPEC.md` section 1. Do not weaken them.
 ### How the sync is started
 
 - **Primary:** Vercel Cron calls `/api/cron/trigger-sync` at 05:15 and 15:45 UTC. That route dispatches the `sync-schedules.yml` workflow using `GITHUB_TOKEN`.
-- **Backup:** GitHub's own schedule runs at 06:17 and 16:43 UTC. A guard job skips it if a run succeeded or is running in the last 5 hours.
+- **Backup:** GitHub's own schedule runs at 06:17 and 16:43 UTC. A guard job skips it if a run succeeded or is running in the last 10 hours.
 - A `concurrency` group stops two syncs from overlapping.
 
 Do not move the sync onto Vercel functions. It needs Python and Chrome (Selenium), and Vercel functions have neither.
