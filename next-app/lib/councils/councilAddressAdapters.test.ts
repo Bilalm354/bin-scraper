@@ -5,8 +5,8 @@ import {
 } from "./councilAddressAdapters";
 
 describe("councilAddressAdapters", () => {
-  it("recognizes all 7 supported free council slugs", () => {
-    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(7);
+  it("recognizes all 8 supported free council slugs", () => {
+    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(8);
     for (const slug of FREE_ADDRESS_ADAPTER_SLUGS) {
       expect(hasFreeCouncilAddressAdapter(slug)).toBe(true);
     }
@@ -344,5 +344,86 @@ describe("councilAddressAdapters", () => {
         postcode: "OL16 1XU",
       },
     ]);
+  });
+
+  it("leicester posts to biffaleicester admin-ajax, skips * PARENT BLOCK, and preserves 12-digit UPRN", async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        anyType: [
+          {
+            UPRNID: "002465218862",
+            UPRNAddress: "* PARENT BLOCK, 1-39 KASHMIR ROAD, LEICESTER, LE1 2NA",
+          },
+          {
+            UPRNID: "002465080597",
+            UPRNAddress: "Flat 2, 12 HIGH STREET, LEICESTER, LE1 2NA",
+          },
+          {
+            UPRNID: "002465080586",
+            UPRNAddress: "1 KASHMIR ROAD, LEICESTER, LE1 2NA",
+          },
+        ],
+      }),
+    });
+
+    const res = await lookupCouncilAddresses(
+      "leicester",
+      "le12na",
+      mockFetch as unknown as typeof fetch
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://biffaleicester.co.uk/wp-admin/admin-ajax.php");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe("action=get_uprn_api&postcode=LE1+2NA");
+
+    expect(res).toEqual([
+      {
+        uprn: "002465080586",
+        address: "1 KASHMIR ROAD, LEICESTER, LE1 2NA",
+        houseNumber: "1",
+        street: "KASHMIR ROAD",
+        city: "Leicester",
+        postcode: "LE1 2NA",
+      },
+      {
+        uprn: "002465080597",
+        address: "Flat 2, 12 HIGH STREET, LEICESTER, LE1 2NA",
+        houseNumber: "Flat 2, 12",
+        street: "HIGH STREET",
+        city: "Leicester",
+        postcode: "LE1 2NA",
+      },
+    ]);
+  });
+
+  it("leicester returns [] when anyType is missing and throws on HTTP error", async () => {
+    const emptyFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    });
+    await expect(
+      lookupCouncilAddresses(
+        "leicester",
+        "LE1 2NA",
+        emptyFetch as unknown as typeof fetch
+      )
+    ).resolves.toEqual([]);
+
+    const errorFetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    });
+    await expect(
+      lookupCouncilAddresses(
+        "leicester",
+        "LE1 2NA",
+        errorFetch as unknown as typeof fetch
+      )
+    ).rejects.toThrow("Leicester lookup failed with HTTP 503");
   });
 });

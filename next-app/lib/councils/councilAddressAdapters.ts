@@ -11,6 +11,7 @@ export interface CouncilAddressCandidate {
 
 export const FREE_ADDRESS_ADAPTER_SLUGS = [
   "city-of-bristol",
+  "leicester",
   "north-lincolnshire",
   "north-northamptonshire",
   "pembrokeshire",
@@ -671,6 +672,67 @@ async function fetchAchieveServiceAddresses({
   return dedupeAndSortCandidates(candidates);
 }
 
+interface BiffaLeicesterUprnItem {
+  UPRNID?: string | number | null;
+  UPRNAddress?: string | null;
+}
+
+async function fetchLeicesterAddresses(
+  normalizedPostcode: string,
+  fetchImpl: typeof fetch
+): Promise<CouncilAddressCandidate[]> {
+  const res = await fetchImpl(
+    "https://biffaleicester.co.uk/wp-admin/admin-ajax.php",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+        Origin: "https://biffaleicester.co.uk",
+        Referer: "https://biffaleicester.co.uk/services/waste-collection-days/",
+        "User-Agent": BROWSER_USER_AGENT,
+      },
+      body: new URLSearchParams({
+        action: "get_uprn_api",
+        postcode: normalizedPostcode,
+      }).toString(),
+      signal: getTimeoutSignal(),
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(`Leicester lookup failed with HTTP ${res.status}`);
+  }
+
+  const json = (await res.json()) as {
+    anyType?: BiffaLeicesterUprnItem[] | null;
+  };
+  const candidates: CouncilAddressCandidate[] = [];
+
+  for (const row of json.anyType ?? []) {
+    const rawUprn =
+      row.UPRNID === null || row.UPRNID === undefined
+        ? ""
+        : String(row.UPRNID).trim();
+    const address = collapseSpaces(row.UPRNAddress);
+    if (!rawUprn || !address || address.startsWith("*")) {
+      continue;
+    }
+
+    const parsed = parseCommaAddressParts(address, normalizedPostcode);
+    candidates.push({
+      uprn: rawUprn,
+      address,
+      houseNumber: parsed.houseNumber,
+      street: parsed.street,
+      city: "Leicester",
+      postcode: normalizedPostcode,
+    });
+  }
+
+  return dedupeAndSortCandidates(candidates);
+}
+
 export async function lookupCouncilAddresses(
   councilSlug: string,
   rawPostcode: string,
@@ -686,6 +748,8 @@ export async function lookupCouncilAddresses(
   switch (cleanSlug) {
     case "city-of-bristol":
       return fetchBristolAddresses(normalizedPostcode, fetchImpl);
+    case "leicester":
+      return fetchLeicesterAddresses(normalizedPostcode, fetchImpl);
     case "north-lincolnshire":
       return fetchNorthLincolnshireAddresses(normalizedPostcode, fetchImpl);
     case "north-northamptonshire":

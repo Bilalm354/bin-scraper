@@ -1,0 +1,198 @@
+import { hashOtpCode, hashPhoneForOtp } from "@/lib/auth/otp";
+import { smsVerificationsTable, usersTable } from "@/db/schema";
+
+const mockSelect = jest.fn();
+const mockUpdateSetWhere = jest.fn();
+const mockUpdateSet = jest.fn(() => ({ where: mockUpdateSetWhere }));
+const mockUpdate: jest.Mock = jest.fn(() => ({ set: mockUpdateSet }));
+const mockInsertValues = jest.fn();
+const mockInsert: jest.Mock = jest.fn(() => ({ values: mockInsertValues }));
+
+jest.mock("@/db", () => ({
+  db: {
+    select: (...args: unknown[]) => mockSelect(...args),
+    update: (...args: unknown[]) => mockUpdate(...args),
+    insert: (...args: unknown[]) => mockInsert(...args),
+  },
+}));
+
+const mockInsertUser = jest.fn();
+jest.mock("@/db/queries/users/insertUser", () => ({
+  insertUser: (...args: unknown[]) => mockInsertUser(...args),
+}));
+
+jest.mock("@/functions/discord/postToDiscordSignUpChannel", () => ({
+  postToDiscordSignUpChannel: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock("@/functions/sendSms", () => ({
+  sendSms: jest.fn().mockResolvedValue({
+    status: "dry-run",
+    segments: 1,
+    encoding: "GSM-7",
+  }),
+}));
+
+const mockLookupCouncilByPostcode = jest.fn();
+jest.mock("@/lib/councils/resolveCouncil", () => ({
+  lookupCouncilByPostcode: (...args: unknown[]) =>
+    mockLookupCouncilByPostcode(...args),
+}));
+
+import { verifySignupOtpAndCreateUser } from "./smsOtp";
+
+describe("verifySignupOtpAndCreateUser", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...originalEnv };
+    process.env.OTP_SECRET = "test-otp-secret";
+
+    const phoneHash = hashPhoneForOtp("447700900123", "test-otp-secret");
+    const codeHash = hashOtpCode(phoneHash, "123456", "test-otp-secret");
+
+    mockUpdateSetWhere.mockResolvedValue(undefined);
+    mockInsertValues.mockResolvedValue(undefined);
+    mockLookupCouncilByPostcode.mockResolvedValue({
+      normalizedPostcode: "LE1 2NA",
+      adminDistrict: "Leicester",
+      adminDistrictCode: "E06000016",
+      council: {
+        councilSlug: "leicester",
+        name: "Leicester",
+        onsCode: "E06000016",
+        ukbcdModule: "LeicesterCityCouncil",
+        defaultUrl: "https://biffaleicester.co.uk",
+        urlTemplate: null,
+        requiresPostcode: false,
+        requiresHouseNumber: false,
+        requiresUprn: true,
+        requiresWebDriver: false,
+        skipGetUrl: true,
+        providerMode: "ukbcd",
+      },
+    });
+
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === smsVerificationsTable) {
+            return {
+              orderBy: () => ({
+                limit: async () => [
+                  {
+                    id: 1,
+                    phoneHash,
+                    codeHash,
+                    expiresAt: new Date(Date.now() + 60_000),
+                    attempts: 0,
+                    verifiedAt: null,
+                  },
+                ],
+              }),
+            };
+          }
+          if (table === usersTable) {
+            return {
+              limit: async () => [],
+            };
+          }
+          return { limit: async () => [] };
+        },
+      }),
+    }));
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  const baseInput = {
+    name: "Alex Smith",
+    email: "alex@example.com",
+    phone: "07700900123",
+    houseNumber: "1",
+    street: "Kashmir Road",
+    postcode: "LE1 2NA",
+    uprn: "002465080586",
+    consentAccepted: true,
+    otpCode: "123456",
+  };
+
+  it("rejects an exact duplicate active (phone, addressKey) registration", async () => {
+    mockSelect.mockImplementation(() => ({
+      from: (table: unknown) => ({
+        where: () => {
+          if (table === smsVerificationsTable) {
+            const phoneHash = hashPhoneForOtp("447700900123", "test-otp-secret");
+            const codeHash = hashOtpCode(phoneHash, "123456", "test-otp-secret");
+            return {
+              orderBy: () => ({
+                limit: async () => [
+                  {
+                    id: 1,
+                    phoneHash,
+                    codeHash,
+                    expiresAt: new Date(Date.now() + 60_000),
+                    attempts: 0,
+                    verifiedAt: null,
+                  },
+                ],
+              }),
+            };
+          }
+          return {
+            limit: async () => [{ id: 42 }],
+          };
+        },
+      }),
+    }));
+
+    const res = await verifySignupOtpAndCreateUser(baseInput);
+
+    expect(res).toEqual({
+      ok: false,
+      error: "This mobile number is already signed up for that address.",
+    });
+    expect(mockInsertUser).not.toHaveBeenCalled();
+  });
+
+  it("allows the same mobile number when signing up for a different address", async () => {
+    mockInsertUser.mockResolvedValue({ id: 77 });
+
+    const res = await verifySignupOtpAndCreateUser({
+      ...baseInput,
+      houseNumber: "3",
+      uprn: "002465080597",
+    });
+
+    expect(res).toMatchObject({
+      ok: true,
+      status: "active",
+      councilName: "Leicester",
+    });
+    expect(mockInsertUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phone: "447700900123",
+        councilSlug: "leicester",
+        uprn: "002465080597",
+        addressKey: "leicester:uprn:002465080597",
+        isActive: true,
+      })
+    );
+  });
+
+  it("maps a Postgres 23505 race condition on insertUser to the duplicate-address error", async () => {
+    mockInsertUser.mockRejectedValue(
+      Object.assign(new Error("duplicate key"), { code: "23505" })
+    );
+
+    const res = await verifySignupOtpAndCreateUser(baseInput);
+
+    expect(res).toEqual({
+      ok: false,
+      error: "This mobile number is already signed up for that address.",
+    });
+  });
+});
