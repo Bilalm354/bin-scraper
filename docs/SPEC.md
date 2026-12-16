@@ -51,7 +51,6 @@
 | `DISCORD_ALERTS_WEBHOOK_URL` / `DISCORD_ALERTS_CHANNEL_ID` | Optional | Optional | Optional. If neither is set, the bot uses the sign-up channel's server: it posts to an existing `#alerts`-like channel, else creates `#bin-alerts` (needs Manage Channels), else posts to the sign-up channel with an `[ALERT]` prefix. Sync results also appear as a job summary and annotations on each Actions run. |
 | `DISCORD_TOKEN` / `DISCORD_NEW_SIGN_UP_CHANNEL_ID` | Set | Set | Set in GitHub & Vercel Production. |
 | `GITHUB_TOKEN` | Built-in (`GITHUB_TOKEN`) | **Required** (fine-grained PAT on this repo: `Actions: Read and write`, `Issues: Read and write`) | Lets Vercel Cron (`/api/cron/trigger-sync`, 05:15 + 15:45 UTC) start `Sync Bin Schedules` on time, and lets `/r/[token]` open zero-PII `inaccurate-report` issues. GitHub's own schedule (06:17 + 16:43 UTC) is a backup that skips itself if a run succeeded or is running in the last 10 hours. |
-| Legacy unused secrets (`CHANNEL_ID`, `HOUSE_NUMBER`, `POSTCODE`) | — | — | Optional manual cleanup from GitHub Secrets. |
 
 ## 4. Phase 2 — Go-Live Checklist (Complete)
 
@@ -67,4 +66,3 @@
 - **Additional council-native address/UPRN adapters:** Expand beyond the `8` current free adapters whenever new sign-ups land in councils that lack a free JSON postcode endpoint.
 - **Multi-bin recurrence in public sign-up:** Allow new Boston/recurrence residents to configure alternating bin streams (e.g. 3-weekly Refuse/Recycling + weekly Food Caddy) in one sign-up pass.
 - **Admin enhancements:** Manual test-sync trigger button and expired/unverified signup pruning from `/admin`.
-- **Optional GitHub repo settings cleanup:** Remove unused legacy GitHub secrets (`CHANNEL_ID`, `HOUSE_NUMBER`, `POSTCODE`) when convenient.
