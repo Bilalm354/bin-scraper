@@ -117,6 +117,7 @@ export const notificationLogsTable = pgTable(
     mode: text("mode").notNull(),
     status: text("status").notNull(),
     segments: integer("segments").notNull().default(1),
+    binCount: integer("bin_count"),
     providerMessageId: text("provider_message_id"),
     error: text("error"),
     sentAt: timestamp("sent_at").defaultNow().notNull(),

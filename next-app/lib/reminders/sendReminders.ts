@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../db";
 import {
   notificationLogsTable,
@@ -33,6 +33,14 @@ export interface NotificationLogInsert {
   mode: SmsMode;
   status: string;
   segments: number;
+  binCount?: number | null;
+  providerMessageId?: string | null;
+  error?: string | null;
+}
+
+export interface NotificationLogFinalize {
+  status: string;
+  segments: number;
   providerMessageId?: string | null;
   error?: string | null;
 }
@@ -43,7 +51,11 @@ export interface SendRemindersStore {
     collectionDate: string
   ): Promise<Array<{ addressKey: string; binTypes: string[] }>>;
   getAlreadySentLiveUserIds(collectionDate: string): Promise<Set<number>>;
-  insertNotificationLog(row: NotificationLogInsert): Promise<void>;
+  reserveNotificationLog(row: NotificationLogInsert): Promise<{ id: number }>;
+  finalizeNotificationLog(
+    id: number,
+    update: NotificationLogFinalize
+  ): Promise<void>;
 }
 
 const defaultStore: SendRemindersStore = {
@@ -82,25 +94,46 @@ const defaultStore: SendRemindersStore = {
       .where(
         and(
           eq(notificationLogsTable.collectionDate, collectionDate),
-          eq(notificationLogsTable.status, "sent"),
+          inArray(notificationLogsTable.status, ["sending", "sent"]),
           eq(notificationLogsTable.mode, "live")
         )
       );
     return new Set(rows.map((r) => r.userId));
   },
 
-  async insertNotificationLog(row: NotificationLogInsert) {
-    await db.insert(notificationLogsTable).values({
-      userId: row.userId,
-      collectionDate: row.collectionDate,
-      reportToken: row.reportToken,
-      message: row.message,
-      mode: row.mode,
-      status: row.status,
-      segments: row.segments,
-      providerMessageId: row.providerMessageId ?? null,
-      error: row.error ?? null,
-    });
+  async reserveNotificationLog(row: NotificationLogInsert) {
+    const [inserted] = await db
+      .insert(notificationLogsTable)
+      .values({
+        userId: row.userId,
+        collectionDate: row.collectionDate,
+        reportToken: row.reportToken,
+        message: row.message,
+        mode: row.mode,
+        status: row.status,
+        segments: row.segments,
+        binCount: row.binCount ?? null,
+        providerMessageId: row.providerMessageId ?? null,
+        error: row.error ?? null,
+      })
+      .returning({ id: notificationLogsTable.id });
+    return inserted;
+  },
+
+  async finalizeNotificationLog(
+    id: number,
+    update: NotificationLogFinalize
+  ) {
+    await db
+      .update(notificationLogsTable)
+      .set({
+        status: update.status,
+        segments: update.segments,
+        providerMessageId: update.providerMessageId ?? null,
+        error: update.error ?? null,
+        sentAt: new Date(),
+      })
+      .where(eq(notificationLogsTable.id, id));
   },
 };
 
@@ -205,41 +238,43 @@ export async function sendReminders(
       appBaseUrl: NEXT_PUBLIC_APP_URL,
     });
 
+    let reserved: { id: number };
     try {
-      const smsResult = await sendSmsFn({
+      reserved = await store.reserveNotificationLog({
+        userId: user.id,
+        collectionDate: targetDate,
+        reportToken,
+        message,
+        mode: SMS_MODE,
+        status: "sending",
+        segments,
+        binCount: binTypes.length,
+      });
+    } catch (reserveErr) {
+      if (isUniqueViolation(reserveErr)) {
+        summary.skippedAlreadySent += 1;
+        continue;
+      }
+      summary.failed += 1;
+      const errMsg =
+        reserveErr instanceof Error ? reserveErr.message : String(reserveErr);
+      console.error({
+        msg: "Failed reserving bin reminder log",
+        userId: user.id,
+        collectionDate: targetDate,
+        error: errMsg,
+      });
+      continue;
+    }
+
+    let smsResult: SendSmsResult;
+    try {
+      smsResult = await sendSmsFn({
         to: user.phone,
         message,
         userId: user.id,
         collectionDate: targetDate,
       });
-
-      try {
-        await store.insertNotificationLog({
-          userId: user.id,
-          collectionDate: targetDate,
-          reportToken,
-          message,
-          mode: SMS_MODE,
-          status: smsResult.status,
-          segments: smsResult.segments,
-          providerMessageId: smsResult.providerMessageId ?? null,
-          error: smsResult.status === "blocked" ? smsResult.reason ?? null : null,
-        });
-      } catch (insertErr) {
-        if (isUniqueViolation(insertErr)) {
-          summary.skippedAlreadySent += 1;
-          continue;
-        }
-        throw insertErr;
-      }
-
-      if (smsResult.status === "sent") {
-        summary.sent += 1;
-      } else if (smsResult.status === "dry-run") {
-        summary.dryRun += 1;
-      } else if (smsResult.status === "blocked") {
-        summary.blocked += 1;
-      }
     } catch (error) {
       summary.failed += 1;
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -250,17 +285,41 @@ export async function sendReminders(
         error: errMsg,
       });
       await store
-        .insertNotificationLog({
-          userId: user.id,
-          collectionDate: targetDate,
-          reportToken,
-          message,
-          mode: SMS_MODE,
+        .finalizeNotificationLog(reserved.id, {
           status: "failed",
           segments,
           error: errMsg.slice(0, 500),
         })
         .catch(() => {});
+      continue;
+    }
+
+    try {
+      await store.finalizeNotificationLog(reserved.id, {
+        status: smsResult.status,
+        segments: smsResult.segments,
+        providerMessageId: smsResult.providerMessageId ?? null,
+        error: smsResult.status === "blocked" ? smsResult.reason ?? null : null,
+      });
+    } catch (finalizeErr) {
+      console.error({
+        msg: "SMS processed but failed finalizing notification log",
+        userId: user.id,
+        collectionDate: targetDate,
+        status: smsResult.status,
+        error:
+          finalizeErr instanceof Error
+            ? finalizeErr.message
+            : String(finalizeErr),
+      });
+    }
+
+    if (smsResult.status === "sent") {
+      summary.sent += 1;
+    } else if (smsResult.status === "dry-run") {
+      summary.dryRun += 1;
+    } else if (smsResult.status === "blocked") {
+      summary.blocked += 1;
     }
   }
 

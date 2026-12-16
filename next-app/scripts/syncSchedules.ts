@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -289,7 +289,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
           .where(
             and(
               eq(upcomingCollectionsTable.addressKey, group.addressKey),
-              gte(upcomingCollectionsTable.collectionDate, todayStr),
+              gt(upcomingCollectionsTable.collectionDate, todayStr),
               lte(upcomingCollectionsTable.collectionDate, lastFreshDate),
               notInArray(upcomingCollectionsTable.collectionDate, freshDates)
             )

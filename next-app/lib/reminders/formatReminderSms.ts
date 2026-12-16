@@ -58,16 +58,16 @@ export function formatReminderSms({
 
   const candidateFull = `${prefix}${formatBinList(effectiveBins)}${suffix}`;
   const fullInfo = calculateSmsSegments(candidateFull);
-  if (fullInfo.encoding === "GSM-7" && fullInfo.segments === 1) {
+  if (fullInfo.encoding === "GSM-7" && fullInfo.segments <= 2) {
     return { message: candidateFull, ...fullInfo };
   }
 
-  // Try progressively shorter bin summaries before truncating
+  // Try progressively shorter bin summaries before truncating beyond 2 segments
   if (effectiveBins.length > 2) {
     const firstTwo = `${effectiveBins[0]}, ${effectiveBins[1]} +${effectiveBins.length - 2} more`;
     const compact = `${prefix}${firstTwo}${suffix}`;
     const compactInfo = calculateSmsSegments(compact);
-    if (compactInfo.encoding === "GSM-7" && compactInfo.segments === 1) {
+    if (compactInfo.encoding === "GSM-7" && compactInfo.segments <= 2) {
       return { message: compact, ...compactInfo };
     }
   }
@@ -76,12 +76,12 @@ export function formatReminderSms({
     const firstOne = `${effectiveBins[0]} +${effectiveBins.length - 1} more`;
     const compactOne = `${prefix}${firstOne}${suffix}`;
     const compactOneInfo = calculateSmsSegments(compactOne);
-    if (compactOneInfo.encoding === "GSM-7" && compactOneInfo.segments === 1) {
+    if (compactOneInfo.encoding === "GSM-7" && compactOneInfo.segments <= 2) {
       return { message: compactOne, ...compactOneInfo };
     }
   }
 
-  const maxBinChars = Math.max(8, 160 - prefix.length - suffix.length);
+  const maxBinChars = Math.max(8, 306 - prefix.length - suffix.length);
   const rawJoined = formatBinList(effectiveBins);
   const truncatedBins =
     rawJoined.length > maxBinChars

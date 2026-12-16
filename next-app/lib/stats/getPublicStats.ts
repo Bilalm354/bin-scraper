@@ -24,7 +24,7 @@ async function loadPublicStats(): Promise<PublicStats> {
     db.execute<{ week: string; count: number; bins: number }>(sql`
         select to_char(date_trunc('week', nl.sent_at), 'YYYY-MM-DD') as week,
                count(*)::int as count,
-               coalesce(sum(coalesce(array_length(uc.bin_types, 1), 1)), 0)::int as bins
+               coalesce(sum(coalesce(nl.bin_count, array_length(uc.bin_types, 1), 1)), 0)::int as bins
         from notification_logs nl
         join users u on u.id = nl.user_id
         left join upcoming_collections uc

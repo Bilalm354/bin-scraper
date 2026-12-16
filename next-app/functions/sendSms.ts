@@ -65,9 +65,9 @@ export async function sendSms({
   const { encoding, length, segments } = calculateSmsSegments(message);
   const { SMS_MODE, SMS_TEST_ALLOWLIST, VOODOO_SMS_API_KEY } = getSmsEnv();
 
-  if (segments > 1 || encoding === "UCS-2") {
+  if (segments > 2 || encoding === "UCS-2") {
     console.warn({
-      msg: "SMS exceeds single GSM-7 segment",
+      msg: "SMS exceeds 2 GSM-7 segments",
       userId,
       encoding,
       length,
