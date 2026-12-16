@@ -73,6 +73,18 @@ Do not move the sync onto Vercel functions. It needs Python and Chrome (Selenium
 - Tests sit next to the code they cover (`*.test.ts`, `*.test.mjs`, `test_*.py`). New behaviour needs a test, and a bug fix needs a test that fails without the fix.
 - Keep changes small and scoped. Do not reformat unrelated files.
 
+## Working with the owner
+
+Applies to any agent (Claude Code, Antigravity, others). The owner works from a phone.
+
+- **Questions:** multiple choice, up to 4 per round, more rounds if needed. "Grill me" always means grill, even on a plain question: answer it first, then ask.
+- **Make vs discuss:** "make / change X" means build it and ship it. If we're only discussing an idea, show mockups before building.
+- **Vague feedback** ("I don't like this screen"): screenshot the current screen first, then ask with options.
+- **Parallel sessions** may touch the same files: before merging, pull `main`, resolve conflicts and rerun the checks without asking.
+- **New chat** for each unrelated feature or when context is large: save a handoff prompt in `docs/` and give it in one line.
+- **Finished work** ends with: the live or preview link, one phone-sized screenshot of what changed (if visual), 1-3 bullets on what changed from the user's view, 1-2 follow-up ideas, and the rough session cost if the tool can tell.
+- Short answers, no em dashes, no ASCII diagrams. Never spoil films, TV or sport. Setup steps for the owner: numbered, a direct link for every step, only the ones an agent can't do.
+
 ## Gotchas
 
 - The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
