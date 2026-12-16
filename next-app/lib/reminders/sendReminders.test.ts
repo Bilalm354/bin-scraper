@@ -63,12 +63,26 @@ describe("sendReminders", () => {
     },
   ];
 
-  it("deduplicates already-sent live users, logs results, and isolates failures", async () => {
-    const logs: NotificationLogInsert[] = [];
+  it("reserves before sending, deduplicates concurrent 23505 reserves, and finalizes results", async () => {
+    const events: string[] = [];
+    const logs: Array<NotificationLogInsert & { id: number }> = [];
     const alerts: Array<{ title: string; summary: string }> = [];
 
+    let nextId = 100;
     const store: SendRemindersStore = {
-      getActiveUsers: async () => makeUsers(),
+      getActiveUsers: async () => [
+        ...makeUsers(),
+        {
+          id: 5,
+          phone: "447666666666",
+          addressKey: "boston:sw1a1aa:1",
+          councilSlug: "boston",
+          councilWebsite: null,
+          uprn: null,
+          postcode: "SW1A 1AA",
+          houseNumber: "1",
+        },
+      ],
       getCollectionsByDate: async (date) => {
         expect(date).toBe("2026-12-14");
         return [
@@ -83,8 +97,27 @@ describe("sendReminders", () => {
         ];
       },
       getAlreadySentLiveUserIds: async () => new Set([3]),
-      insertNotificationLog: async (row) => {
-        logs.push(row);
+      reserveNotificationLog: async (row) => {
+        events.push(`reserve:${row.userId}:${row.status}`);
+        if (row.userId === 5) {
+          const dupErr = Object.assign(new Error("duplicate key"), {
+            code: "23505",
+          });
+          throw dupErr;
+        }
+        const id = nextId++;
+        logs.push({ ...row, id });
+        return { id };
+      },
+      finalizeNotificationLog: async (id, update) => {
+        events.push(`finalize:${id}:${update.status}`);
+        const target = logs.find((l) => l.id === id);
+        if (target) {
+          target.status = update.status;
+          target.segments = update.segments;
+          target.providerMessageId = update.providerMessageId ?? null;
+          target.error = update.error ?? null;
+        }
       },
     };
 
@@ -92,13 +125,19 @@ describe("sendReminders", () => {
 
     const sendSmsFn = jest
       .fn()
-      .mockResolvedValueOnce({
-        status: "sent",
-        segments: 1,
-        encoding: "GSM-7",
-        providerMessageId: "voodoo-1",
+      .mockImplementationOnce(async () => {
+        events.push("send:1");
+        return {
+          status: "sent",
+          segments: 1,
+          encoding: "GSM-7",
+          providerMessageId: "voodoo-1",
+        };
       })
-      .mockRejectedValueOnce(new Error("Temporary network failure"));
+      .mockImplementationOnce(async () => {
+        events.push("send:2");
+        throw new Error("Temporary network failure");
+      });
 
     const summary = await sendReminders({
       now: new Date("2026-12-13T18:30:00Z"),
@@ -111,17 +150,27 @@ describe("sendReminders", () => {
       generateToken: () => "tok12345678",
     });
 
-    // User 4 has no collection tomorrow; user 3 already sent; user 1 sent; user 2 failed
+    // User 4 has no collection tomorrow; user 3 already sent; user 5 hit 23505 reserve; user 1 sent; user 2 failed
     expect(summary).toEqual({
       date: "2026-12-14",
       mode: "test",
-      targeted: 3,
+      targeted: 4,
       sent: 1,
       dryRun: 0,
       blocked: 0,
       failed: 1,
-      skippedAlreadySent: 1,
+      skippedAlreadySent: 2,
     });
+
+    expect(events).toEqual([
+      "reserve:1:sending",
+      "send:1",
+      "finalize:100:sent",
+      "reserve:2:sending",
+      "send:2",
+      "finalize:101:failed",
+      "reserve:5:sending",
+    ]);
 
     expect(sendSmsFn).toHaveBeenCalledTimes(2);
     expect(sendSmsFn.mock.calls[0][0].message).toContain(
@@ -132,11 +181,13 @@ describe("sendReminders", () => {
     expect(logs[0]).toMatchObject({
       userId: 1,
       status: "sent",
+      binCount: 2,
       providerMessageId: "voodoo-1",
     });
     expect(logs[1]).toMatchObject({
       userId: 2,
       status: "failed",
+      binCount: 2,
       error: "Temporary network failure",
     });
     expect(alerts).toHaveLength(1);
