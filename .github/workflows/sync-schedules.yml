@@ -43,7 +43,7 @@ jobs:
           if [ "$EVENT" != "schedule" ]; then
             echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          since=$(date -u -d '-5 hours' +%Y-%m-%dT%H:%M:%SZ)
+          since=$(date -u -d '-10 hours' +%Y-%m-%dT%H:%M:%SZ)
           recent=$(gh api "repos/${{ github.repository }}/actions/workflows/sync-schedules.yml/runs?created=>=${since}&per_page=20" \
             --jq "[.workflow_runs[] | select(.id != ${RUN_ID}) | select(.conclusion == \"success\" or .status != \"completed\")] | length") || recent=0
           if [ "${recent:-0}" -gt 0 ]; then
@@ -66,15 +66,15 @@ jobs:
           - 4444:4444
         options: --shm-size="2g"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22.x
           cache: "yarn"
           cache-dependency-path: next-app/yarn.lock
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -101,9 +101,32 @@ jobs:
           OS_PLACES_API_KEY: ${{ secrets.OS_PLACES_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          CREATED_ISSUES_FILE: /tmp/created-sync-issues.txt
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           DISCORD_ALERTS_CHANNEL_ID: ${{ secrets.DISCORD_ALERTS_CHANNEL_ID }}
           # Lets the bot find (or create) an alerts channel in the same server
           # when no alerts channel or webhook is configured.
           DISCORD_NEW_SIGN_UP_CHANNEL_ID: ${{ secrets.DISCORD_NEW_SIGN_UP_CHANNEL_ID }}
+
+      - name: Triage newly opened sync issues (Gemini)
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CREATED_ISSUES_FILE: /tmp/created-sync-issues.txt
+        run: |
+          if [ ! -s "$CREATED_ISSUES_FILE" ]; then
+            echo "No newly created sync issues to triage."
+            exit 0
+          fi
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::warning::GEMINI_API_KEY is not set; skipping inline Gemini triage."
+            exit 0
+          fi
+          while IFS= read -r issue_num; do
+            [ -z "$issue_num" ] && continue
+            ISSUE_NUMBER="$issue_num" node .github/scripts/gemini-triage.mjs || echo "::warning::Gemini triage failed for issue #${issue_num}"
+          done < "$CREATED_ISSUES_FILE"

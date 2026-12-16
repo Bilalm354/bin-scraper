@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { and, desc, eq, gt, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
@@ -12,7 +13,10 @@ import {
   findCouncilBySlug,
   type CouncilEntry,
 } from "../lib/councils/resolveCouncil";
-import { createOrUpdateIssue } from "../lib/github/createOrUpdateIssue";
+import {
+  closeIssuesByDedupKeys,
+  createOrUpdateIssue,
+} from "../lib/github/createOrUpdateIssue";
 import { buildAddressKey } from "../lib/normalize";
 import { fetchForAddress } from "../lib/providers/fetchForAddress";
 import {
@@ -20,6 +24,10 @@ import {
   getUpcomingUnverifiedHolidays,
   type BankHolidayEvent,
 } from "../lib/schedules/bankHolidays";
+import {
+  shouldAutoCloseCouncilIssue,
+  type SyncRunStatusRow,
+} from "../lib/schedules/recoveryCheck";
 import { validateSchedule } from "../lib/schedules/validateSchedule";
 import { writeRunSummary } from "../lib/github/writeRunSummary";
 
@@ -155,6 +163,8 @@ async function runSync(includeInactive: boolean): Promise<number> {
 
   const recurrenceCouncilsInUse = new Set<string>();
   const failedCouncils = new Map<string, string>();
+  const activeAddressesByCouncil = new Map<string, Set<string>>();
+  const createdIssueNumbers = new Set<number>();
   const councilResults: CouncilSyncResult[] = [];
   let syncedAddressCount = 0;
   const notices: Array<{ councilSlug: string; notice: string }> = [];
@@ -162,6 +172,15 @@ async function runSync(includeInactive: boolean): Promise<number> {
   for (const group of groupsByAddress.values()) {
     const addrStart = Date.now();
     const { council } = group;
+
+    if (group.hasActiveUser) {
+      let addrSet = activeAddressesByCouncil.get(council.councilSlug);
+      if (!addrSet) {
+        addrSet = new Set<string>();
+        activeAddressesByCouncil.set(council.councilSlug, addrSet);
+      }
+      addrSet.add(group.addressKey);
+    }
 
     if (group.hasActiveUser && council.providerMode === "recurrence") {
       recurrenceCouncilsInUse.add(council.councilSlug);
@@ -222,7 +241,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
             affectedUsers: group.userIds.length,
           });
 
-          await createOrUpdateIssue({
+          const issueRes = await createOrUpdateIssue({
             title: `[${validation.status}] Schedule check failed for ${council.name} (${council.councilSlug})`,
             body: [
               `Automated schedule validation reported **${validation.status}** for council \`${council.councilSlug}\` (provider: \`${council.providerMode}\`).`,
@@ -238,7 +257,10 @@ async function runSync(includeInactive: boolean): Promise<number> {
             ].join("\n"),
             labels: ["scraper-bug"],
             dedupKey: `sync:${council.councilSlug}`,
-          }).catch(() => {});
+          }).catch(() => null);
+          if (issueRes?.action === "created" && issueRes.issueNumber) {
+            createdIssueNumbers.add(issueRes.issueNumber);
+          }
         } else {
           console.warn({
             msg: "Diagnostic sync validation non-ok for inactive-only address",
@@ -389,7 +411,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
           affectedUsers: group.userIds.length,
         });
 
-        await createOrUpdateIssue({
+        const issueRes = await createOrUpdateIssue({
           title: `Sync failure for ${council.name} (${council.councilSlug})`,
           body: [
             `Scheduled sync failed for council \`${council.councilSlug}\` using provider \`${council.providerMode}\`.`,
@@ -400,7 +422,10 @@ async function runSync(includeInactive: boolean): Promise<number> {
           ].join("\n"),
           labels: ["scraper-bug"],
           dedupKey: `sync:${council.councilSlug}`,
-        }).catch(() => {});
+        }).catch(() => null);
+        if (issueRes?.action === "created" && issueRes.issueNumber) {
+          createdIssueNumbers.add(issueRes.issueNumber);
+        }
       } else {
         console.warn({
           msg: "Diagnostic sync failed for inactive-only address",
@@ -432,7 +457,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
         holidayTitle: alert.holiday.title,
       });
 
-      await createOrUpdateIssue({
+      const issueRes = await createOrUpdateIssue({
         title: `Confirm bank holiday schedule: ${alert.councilSlug} (${alert.holiday.title} - ${alert.holiday.date})`,
         body: [
           `Upcoming UK bank holiday **${alert.holiday.title}** on \`${alert.holiday.date}\` is within 14 days.`,
@@ -443,7 +468,10 @@ async function runSync(includeInactive: boolean): Promise<number> {
         ].join("\n"),
         labels: ["bank-holiday-alert"],
         dedupKey: `holiday:${alert.councilSlug}:${alert.holiday.date}`,
-      }).catch(() => {});
+      }).catch(() => null);
+      if (issueRes?.action === "created" && issueRes.issueNumber) {
+        createdIssueNumbers.add(issueRes.issueNumber);
+      }
 
       await postToAlertsChannel({
         title: "Upcoming Bank Holiday Check Needed",
@@ -502,6 +530,55 @@ async function runSync(includeInactive: boolean): Promise<number> {
         },
       ],
     }).catch(() => {});
+  }
+
+  const autoCloseEntries: Array<{ dedupKey: string; commentBody: string }> = [];
+  for (const [councilSlug, addrSet] of activeAddressesByCouncil.entries()) {
+    if (failedCouncils.has(councilSlug)) continue;
+    const addrKeys = Array.from(addrSet);
+    const recentRuns: SyncRunStatusRow[] = [];
+    for (const addressKey of addrKeys) {
+      const rows = await db
+        .select({
+          addressKey: syncRunsTable.addressKey,
+          status: syncRunsTable.status,
+        })
+        .from(syncRunsTable)
+        .where(eq(syncRunsTable.addressKey, addressKey))
+        .orderBy(desc(syncRunsTable.createdAt), desc(syncRunsTable.id))
+        .limit(2);
+      recentRuns.push(...rows);
+    }
+    if (shouldAutoCloseCouncilIssue(addrKeys, recentRuns, 2)) {
+      autoCloseEntries.push({
+        dedupKey: `sync:${councilSlug}`,
+        commentBody: `Auto-closing: \`${councilSlug}\` passed 2 consecutive scheduled syncs (latest UK date: ${todayStr}).`,
+      });
+    }
+  }
+
+  if (autoCloseEntries.length > 0) {
+    const closeResults = await closeIssuesByDedupKeys(autoCloseEntries).catch(
+      () => []
+    );
+    for (const res of closeResults) {
+      if (res.action === "closed") {
+        console.log({
+          msg: "Auto-closed recovered council issue",
+          dedupKey: res.dedupKey,
+          issueNumber: res.issueNumber,
+        });
+      }
+    }
+  }
+
+  const createdIssuesFile = process.env.CREATED_ISSUES_FILE;
+  if (createdIssuesFile && createdIssueNumbers.size > 0) {
+    fs.writeFileSync(
+      createdIssuesFile,
+      `${Array.from(createdIssueNumbers).join("\n")}\n`,
+      "utf8"
+    );
   }
 
   console.log({
