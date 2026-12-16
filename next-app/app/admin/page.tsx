@@ -1,15 +1,18 @@
-import { desc } from "drizzle-orm";
+import { asc, desc, eq, gte } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { db } from "@/db";
 import {
   feedbackReportsTable,
   holidayOverridesTable,
+  notificationLogsTable,
   recurrenceRulesTable,
   syncRunsTable,
+  upcomingCollectionsTable,
   usersTable,
 } from "@/db/schema";
 import { isAdminAuthenticated } from "@/lib/auth/adminAuth";
+import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +23,17 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const [users, rules, overrides, reports, syncRuns] = await Promise.all([
+  const todayUk = getUkDateString();
+
+  const [
+    users,
+    rules,
+    overrides,
+    reports,
+    syncRuns,
+    notifications,
+    upcomingCollections,
+  ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
       .select()
@@ -40,6 +53,42 @@ export default async function AdminPage() {
       .from(syncRunsTable)
       .orderBy(desc(syncRunsTable.createdAt))
       .limit(25),
+    db
+      .select({
+        id: notificationLogsTable.id,
+        userId: notificationLogsTable.userId,
+        councilSlug: usersTable.councilSlug,
+        collectionDate: notificationLogsTable.collectionDate,
+        mode: notificationLogsTable.mode,
+        status: notificationLogsTable.status,
+        segments: notificationLogsTable.segments,
+        binCount: notificationLogsTable.binCount,
+        error: notificationLogsTable.error,
+        sentAt: notificationLogsTable.sentAt,
+      })
+      .from(notificationLogsTable)
+      .leftJoin(usersTable, eq(notificationLogsTable.userId, usersTable.id))
+      .orderBy(
+        desc(notificationLogsTable.sentAt),
+        desc(notificationLogsTable.id)
+      )
+      .limit(30),
+    db
+      .select({
+        id: upcomingCollectionsTable.id,
+        councilSlug: upcomingCollectionsTable.councilSlug,
+        collectionDate: upcomingCollectionsTable.collectionDate,
+        binTypes: upcomingCollectionsTable.binTypes,
+        source: upcomingCollectionsTable.source,
+        fetchedAt: upcomingCollectionsTable.fetchedAt,
+      })
+      .from(upcomingCollectionsTable)
+      .where(gte(upcomingCollectionsTable.collectionDate, todayUk))
+      .orderBy(
+        asc(upcomingCollectionsTable.collectionDate),
+        asc(upcomingCollectionsTable.councilSlug)
+      )
+      .limit(80),
   ]);
 
   return (
@@ -94,6 +143,26 @@ export default async function AdminPage() {
         error: s.error,
         durationMs: s.durationMs,
         createdAt: s.createdAt.toISOString(),
+      }))}
+      notifications={notifications.map((n) => ({
+        id: n.id,
+        userId: n.userId,
+        councilSlug: n.councilSlug,
+        collectionDate: n.collectionDate,
+        mode: n.mode,
+        status: n.status,
+        segments: n.segments,
+        binCount: n.binCount,
+        error: n.error,
+        sentAt: n.sentAt.toISOString(),
+      }))}
+      upcomingCollections={upcomingCollections.map((c) => ({
+        id: c.id,
+        councilSlug: c.councilSlug,
+        collectionDate: c.collectionDate,
+        binTypes: c.binTypes,
+        source: c.source,
+        fetchedAt: c.fetchedAt.toISOString(),
       }))}
     />
   );

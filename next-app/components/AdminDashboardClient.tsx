@@ -70,18 +70,44 @@ export interface AdminSyncRow {
   createdAt: string;
 }
 
+export interface AdminNotificationRow {
+  id: number;
+  userId: number;
+  councilSlug: string | null;
+  collectionDate: string;
+  mode: string;
+  status: string;
+  segments: number;
+  binCount: number | null;
+  error: string | null;
+  sentAt: string;
+}
+
+export interface AdminUpcomingCollectionRow {
+  id: number;
+  councilSlug: string;
+  collectionDate: string;
+  binTypes: string[];
+  source: string;
+  fetchedAt: string;
+}
+
 export function AdminDashboardClient({
   users,
   rules,
   overrides,
   reports,
   syncRuns,
+  notifications,
+  upcomingCollections,
 }: {
   users: AdminUserRow[];
   rules: AdminRecurrenceRow[];
   overrides: AdminHolidayRow[];
   reports: AdminReportRow[];
   syncRuns: AdminSyncRow[];
+  notifications: AdminNotificationRow[];
+  upcomingCollections: AdminUpcomingCollectionRow[];
 }) {
   const [isPending, startTransition] = useTransition();
   const [editingUser, setEditingUser] = useState<number | null>(null);
@@ -653,6 +679,95 @@ export function AdminDashboardClient({
             )}
           </CardContent>
         </Card>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent SMS Reminders</CardTitle>
+              <CardDescription>
+                Latest 30 reminder attempts (zero PII: user ID & council only).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {notifications.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No reminder logs yet.
+                </p>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-start justify-between gap-2 rounded border px-3 py-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-medium">
+                        #{n.userId} · {n.councilSlug ?? "unknown"} ·{" "}
+                        {n.collectionDate}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {n.mode} · {n.segments} seg
+                        {n.segments === 1 ? "" : "s"}
+                        {n.binCount !== null
+                          ? ` · ${n.binCount} bin${n.binCount === 1 ? "" : "s"}`
+                          : ""}{" "}
+                        · {n.sentAt.slice(0, 16).replace("T", " ")} UTC
+                      </p>
+                      {n.error ? (
+                        <p className="text-rose-400">{n.error}</p>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 ${
+                        n.status === "sent"
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : n.status === "failed"
+                            ? "bg-rose-500/15 text-rose-400"
+                            : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {n.status}
+                    </span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Cached Collections</CardTitle>
+              <CardDescription>
+                Next 80 cached collection dates from today (UK date).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {upcomingCollections.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No upcoming collections cached.
+                </p>
+              ) : (
+                upcomingCollections.map((col) => (
+                  <div
+                    key={col.id}
+                    className="flex items-start justify-between gap-2 rounded border px-3 py-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="font-medium">
+                        {col.collectionDate} · {col.councilSlug}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {col.binTypes.join(", ")}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                      {col.source}
+                    </span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </main>
   );
