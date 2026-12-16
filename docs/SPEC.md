@@ -11,8 +11,8 @@
 
 ## 2. Architecture & Live State (Snapshot: Dec 16, 2026)
 
-- **Codebase & Production on `main`:** PRs **#20–#23** merged cleanly; Next.js `15.5.29` / React `^19.1.10` deployed on `www.binday.org` (`READY` in **`SMS_MODE=live`**; `preview` and `development` remain on `SMS_MODE=test` with `SMS_TEST_ALLOWLIST` set to the owner's number).
-- **Reliability & Safety Guardrails (PRs #20–#23):**
+- **Codebase & Production on `main`:** PRs **#20–#22, #24** merged cleanly; Next.js `15.5.29` / React `^19.1.10` deployed on `www.binday.org` (`READY` in **`SMS_MODE=live`**; `preview` and `development` remain on `SMS_MODE=test` with `SMS_TEST_ALLOWLIST` set to the owner's number).
+- **Reliability & Safety Guardrails (PRs #20–#22, #24):**
   - **2-segment GSM-7 SMS (`<= 306` septets):** Long multi-bin council reminders fit cleanly without abrupt 1-segment truncation while capping cost at 2 segments.
   - **Immutable SMS stats & same-day cache retention:** `notification_logs.bin_count` snapshots delivered bin counts at send time so homepage stats stay accurate even when `upcoming_collections` rows age out; `syncSchedules.ts` retains today's collection row (`> todayStr` purge) until the next UK day.
   - **Atomic live SMS claim & active signup deduplication:** Migration `0002_reliability_and_stats.sql` enforces DB-level uniqueness on both live reminder delivery (`notification_logs_live_sent_unique` across `'sending'` and `'sent'`) and active `(phone, address_key)` pairs (`users_active_phone_address_uidx`), allowing multiple addresses per household phone while rejecting duplicate signups for the same address.
@@ -60,7 +60,7 @@
 3. **Verify live GitHub Actions `Sync Bin Schedules` across all `13` active councils & inline Gemini triage:** **Done** (`0` failures on Dec 16 `main` run; `#15` & `#17` auto-closed).
 4. **End-to-end verification in `SMS_MODE=test` & `SMS_MODE=live`:** **Done** (`14/14` live reminders delivered Dec 11–15 with `0` Vercel runtime errors).
 5. **Activate all verified waiting users (`20/20` active):** **Done** (`rochdale` `#19`, `boston` `#25`, and `leicester` `#26` active and syncing).
-6. **Reliability, observability & CI/housekeeping hardening (PRs #20–#23 + migration `0002`):** **Done**
+6. **Reliability, observability & CI/housekeeping hardening (PRs #20–#22, #24 + migration `0002`):** **Done**
 
 ## 5. Phase 3+ — Future Roadmap
 
