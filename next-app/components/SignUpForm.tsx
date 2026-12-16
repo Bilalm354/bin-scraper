@@ -528,6 +528,21 @@ export function SignUpForm() {
                       <p className="text-xs text-emerald-400">
                         Matched automatically from council records
                       </p>
+                    ) : lookup.addresses.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No automatic address list for {lookup.councilName} yet &mdash;
+                        look up your UPRN for free on{" "}
+                        <a
+                          href="https://www.findmyaddress.co.uk/search"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-foreground underline underline-offset-4"
+                        >
+                          findmyaddress.co.uk
+                        </a>{" "}
+                        to activate instantly, or leave blank and we&apos;ll set it up
+                        for you.
+                      </p>
                     ) : null}
                     <FormMessage />
                   </FormItem>

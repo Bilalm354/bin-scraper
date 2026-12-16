@@ -7,6 +7,7 @@ import { insertUser } from "@/db/queries/users/insertUser";
 import {
   recurrenceRulesTable,
   smsVerificationsTable,
+  usersTable,
 } from "@/db/schema";
 import { postToDiscordSignUpChannel } from "@/functions/discord/postToDiscordSignUpChannel";
 import { sendSms } from "@/functions/sendSms";
@@ -268,6 +269,25 @@ export async function verifySignupOtpAndCreateUser(
       }
     }
 
+    const [existingUser] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(
+        and(
+          eq(usersTable.phone, normalizedPhone),
+          eq(usersTable.addressKey, addressKey),
+          isNull(usersTable.unsubscribedAt)
+        )
+      )
+      .limit(1);
+
+    if (existingUser) {
+      return {
+        ok: false,
+        error: "This mobile number is already signed up for that address.",
+      };
+    }
+
     const manageToken = crypto.randomBytes(12).toString("base64url");
     const now = new Date();
 
@@ -323,6 +343,12 @@ export async function verifySignupOtpAndCreateUser(
       councilName: lookupCouncil?.name ?? adminDistrict ?? null,
     };
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return {
+        ok: false,
+        error: "This mobile number is already signed up for that address.",
+      };
+    }
     console.error({
       msg: "Failed verifying OTP and creating user",
       error: error instanceof Error ? error.message : String(error),
@@ -332,4 +358,10 @@ export async function verifySignupOtpAndCreateUser(
       error: "Unable to complete sign-up right now. Please try again.",
     };
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const errObj = error as { code?: unknown; cause?: { code?: unknown } };
+  return errObj.code === "23505" || errObj.cause?.code === "23505";
 }
