@@ -22,7 +22,7 @@ export interface PublicStatsPoint {
 }
 
 export interface PublicStats {
-  totals: { users: number; messages: number; bins: number };
+  totals: { users: number; messages: number; bins: number; councils: number };
   series: PublicStatsPoint[];
 }
 
@@ -42,6 +42,7 @@ export function buildPublicStats(
   signups: WeeklyCount[],
   messages: WeeklyMessageCount[],
   now: Date = new Date(),
+  councils: number = 0,
 ): PublicStats {
   const userByWeek = new Map<string, number>();
   for (const r of signups) {
@@ -75,5 +76,19 @@ export function buildPublicStats(
     }
   }
 
-  return { totals: { users, messages: msgs, bins }, series };
+  return { totals: { users, messages: msgs, bins, councils }, series };
+}
+
+/**
+ * Keeps one leading zero baseline point right before the first live text week
+ * so the messages chart avoids a long flat tail before launch.
+ */
+export function trimLeadingZeroMessages(
+  series: PublicStatsPoint[],
+): PublicStatsPoint[] {
+  const firstPositiveIdx = series.findIndex((p) => p.messages > 0);
+  if (firstPositiveIdx > 1) {
+    return series.slice(firstPositiveIdx - 1);
+  }
+  return series;
 }

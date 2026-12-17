@@ -14,7 +14,7 @@ import {
  * types in each reminder's collection (1 if the collection row is gone).
  */
 async function loadPublicStats(): Promise<PublicStats> {
-  const [signups, messages] = await Promise.all([
+  const [signups, messages, councilsRes] = await Promise.all([
     db.execute<{ week: string; count: number }>(sql`
         select to_char(date_trunc('week', created_at), 'YYYY-MM-DD') as week,
                count(*)::int as count
@@ -33,14 +33,24 @@ async function loadPublicStats(): Promise<PublicStats> {
         where nl.mode = 'live' and nl.status = 'sent'
         group by 1
       `),
+    db.execute<{ count: number }>(sql`
+        select count(distinct council_slug)::int as count
+        from users
+        where council_slug is not null and trim(council_slug) <> ''
+      `),
   ]);
+  const councils = Number(
+    (councilsRes[0] as { count: number } | undefined)?.count ?? 0,
+  );
   return buildPublicStats(
     [...signups] as WeeklyCount[],
     [...messages] as WeeklyMessageCount[],
+    new Date(),
+    councils,
   );
 }
 
-const cachedLoad = unstable_cache(loadPublicStats, ["public-stats-v1"], {
+const cachedLoad = unstable_cache(loadPublicStats, ["public-stats-v2"], {
   revalidate: 3600,
 });
 

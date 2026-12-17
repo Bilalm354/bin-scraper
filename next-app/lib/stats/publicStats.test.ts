@@ -1,4 +1,8 @@
-import { buildPublicStats, startOfIsoWeekUtc } from "./publicStats";
+import {
+  buildPublicStats,
+  startOfIsoWeekUtc,
+  trimLeadingZeroMessages,
+} from "./publicStats";
 
 describe("startOfIsoWeekUtc", () => {
   it("returns the Monday for any day of the week", () => {
@@ -19,7 +23,7 @@ describe("buildPublicStats", () => {
 
   it("returns zero totals and an empty series with no data", () => {
     expect(buildPublicStats([], [], now)).toEqual({
-      totals: { users: 0, messages: 0, bins: 0 },
+      totals: { users: 0, messages: 0, bins: 0, councils: 0 },
       series: [],
     });
   });
@@ -32,8 +36,14 @@ describe("buildPublicStats", () => {
       ],
       [{ week: "2026-11-23", count: 4, bins: 7 }],
       now,
+      13,
     );
-    expect(stats.totals).toEqual({ users: 5, messages: 4, bins: 7 });
+    expect(stats.totals).toEqual({
+      users: 5,
+      messages: 4,
+      bins: 7,
+      councils: 13,
+    });
     expect(stats.series).toEqual([
       { week: "2026-11-16", users: 3, messages: 0 },
       { week: "2026-11-23", users: 3, messages: 4 },
@@ -54,5 +64,35 @@ describe("buildPublicStats", () => {
     expect(stats.series).toEqual([
       { week: "2026-12-07", users: 3, messages: 0 },
     ]);
+  });
+});
+
+describe("trimLeadingZeroMessages", () => {
+  it("keeps one baseline zero point before the first active message week", () => {
+    const input = [
+      { week: "2026-10-05", users: 2, messages: 0 },
+      { week: "2026-10-12", users: 5, messages: 0 },
+      { week: "2026-10-19", users: 8, messages: 0 },
+      { week: "2026-10-26", users: 10, messages: 6 },
+      { week: "2026-11-02", users: 12, messages: 14 },
+    ];
+    expect(trimLeadingZeroMessages(input)).toEqual([
+      { week: "2026-10-19", users: 8, messages: 0 },
+      { week: "2026-10-26", users: 10, messages: 6 },
+      { week: "2026-11-02", users: 12, messages: 14 },
+    ]);
+  });
+
+  it("returns the full series when messages start early or never become positive", () => {
+    const early = [
+      { week: "2026-12-07", users: 5, messages: 0 },
+      { week: "2026-12-14", users: 6, messages: 4 },
+    ];
+    const none = [
+      { week: "2026-12-07", users: 5, messages: 0 },
+      { week: "2026-12-14", users: 6, messages: 0 },
+    ];
+    expect(trimLeadingZeroMessages(early)).toEqual(early);
+    expect(trimLeadingZeroMessages(none)).toEqual(none);
   });
 });

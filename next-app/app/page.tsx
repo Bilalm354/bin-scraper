@@ -8,8 +8,8 @@ export const revalidate = 3600;
 export default async function Home() {
   const stats = await getPublicStats();
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-xl space-y-6">
+    <div className="flex min-h-svh w-full items-center justify-center px-4 py-6 sm:px-6 md:py-10">
+      <div className="w-full max-w-xl space-y-5">
         <SignUpForm />
         {stats && stats.totals.users > 0 && <PublicStatsLazy stats={stats} />}
       </div>
