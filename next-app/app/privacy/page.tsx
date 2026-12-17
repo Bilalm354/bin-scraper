@@ -1,18 +1,20 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto min-h-svh max-w-2xl p-6 md:py-12">
+    <main className="mx-auto min-h-svh max-w-2xl px-4 py-6 sm:px-6 md:py-12">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-3xl">Privacy & SMS Consent Notice</CardTitle>
+        <CardHeader className="px-5 pt-6 pb-4 sm:px-7">
+          <h1 className="text-2xl font-bold leading-none tracking-tight sm:text-3xl">
+            Privacy &amp; SMS Consent Notice
+          </h1>
           <CardDescription>
             How Bin Day collects, protects, and lets you delete your personal data
             (UK GDPR &amp; PECR).
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5 text-sm leading-relaxed text-muted-foreground">
+        <CardContent className="space-y-5 px-5 pb-6 text-sm leading-relaxed text-muted-foreground sm:px-7">
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-foreground">
               1. What we collect &amp; why
