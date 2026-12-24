@@ -6,7 +6,7 @@ Bin Day tells UK residents exactly which bin(s) to put out the evening before co
 
 Next.js 15 · React 19 · TypeScript · Supabase Postgres (Drizzle) · Python (`uk-bin-collection`, Selenium) · GitHub Actions · Vercel Cron · Gemini API · Jest
 
-**Status (Dec 2026):** live in production, texting real households across 11 councils every evening, with daily schedule syncs and zero sync failures.
+**Status (Dec 2026):** live in production, texting real households across 13 councils the evening before collection, with schedule syncs twice a day.
 
 See [`docs/SPEC.md`](docs/SPEC.md) for live rollout status, environment/secrets setup, and the future roadmap.
 
