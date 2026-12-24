@@ -25,6 +25,13 @@ describe("UK Councils Registry & Resolver", () => {
     expect(boston?.ukbcdModule).toBeNull();
     expect(boston?.onsCode).toBe("E07000136");
 
+    const rochdale = findCouncilBySlug("rochdale");
+    expect(rochdale).not.toBeNull();
+    expect(rochdale?.providerMode).toBe("recurrence");
+    expect(rochdale?.ukbcdModule).toBeNull();
+    expect(rochdale?.requiresUprn).toBe(false);
+    expect(rochdale?.onsCode).toBe("E08000005");
+
     const camden = findCouncilBySlug("camden");
     expect(camden?.providerMode).toBe("api");
     expect(camden?.requiresUprn).toBe(false);

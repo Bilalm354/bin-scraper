@@ -26,6 +26,23 @@ class UkBinWorkerTests(unittest.TestCase):
         self.assertIn("disabled", res["error"])
         self.assertFalse(called)
 
+    def test_blocks_rochdale_scraping(self) -> None:
+        called = False
+
+        def fake_runner(**_kwargs):
+            nonlocal called
+            called = True
+            return {"bins": []}
+
+        res = uk_bin_worker.run_worker(
+            module="RochdaleCouncil",
+            url="https://www.rochdale.gov.uk/bins-recycling/bins-collected",
+            runner=fake_runner,
+        )
+        self.assertFalse(res["ok"])
+        self.assertIn("disabled", res["error"])
+        self.assertFalse(called)
+
     def test_normalizes_and_merges_same_day_collections(self) -> None:
         raw_json = json.dumps(
             {
