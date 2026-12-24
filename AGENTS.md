@@ -89,4 +89,4 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 - The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
 - Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
 - The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.
-- `BostonBoroughCouncil` is protected by bot checks and is blocked in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). It uses the recurrence rules instead.
+- `BostonBoroughCouncil` and `RochdaleCouncil` are blocked by WAF/bot checks and disabled in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Both use deterministic recurrence rules and holiday overrides instead.

@@ -3363,15 +3363,15 @@
     "councilSlug": "rochdale",
     "name": "Rochdale",
     "onsCode": "E08000005",
-    "ukbcdModule": "RochdaleCouncil",
-    "defaultUrl": "https://webforms.rochdale.gov.uk/BinCalendar",
+    "ukbcdModule": null,
+    "defaultUrl": "https://www.rochdale.gov.uk/bins-recycling/bins-collected",
     "urlTemplate": null,
     "requiresPostcode": true,
-    "requiresHouseNumber": false,
-    "requiresUprn": true,
+    "requiresHouseNumber": true,
+    "requiresUprn": false,
     "requiresWebDriver": false,
     "skipGetUrl": true,
-    "providerMode": "ukbcd"
+    "providerMode": "recurrence"
   },
   {
     "councilSlug": "rochford",

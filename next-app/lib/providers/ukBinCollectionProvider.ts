@@ -51,6 +51,8 @@ export async function fetchViaUkBinCollection(
   if (
     council.councilSlug === "boston" ||
     council.ukbcdModule === "BostonBoroughCouncil" ||
+    council.councilSlug === "rochdale" ||
+    council.ukbcdModule === "RochdaleCouncil" ||
     !council.ukbcdModule
   ) {
     throw new Error(

@@ -46,6 +46,21 @@ const bostonCouncil: CouncilEntry = {
   providerMode: "recurrence",
 };
 
+const rochdaleCouncil: CouncilEntry = {
+  councilSlug: "rochdale",
+  name: "Rochdale",
+  onsCode: "E08000005",
+  ukbcdModule: "RochdaleCouncil",
+  defaultUrl: "https://www.rochdale.gov.uk/bins-recycling/bins-collected",
+  urlTemplate: null,
+  requiresPostcode: true,
+  requiresHouseNumber: true,
+  requiresUprn: false,
+  requiresWebDriver: false,
+  skipGetUrl: true,
+  providerMode: "recurrence",
+};
+
 describe("ukBinCollectionProvider", () => {
   it("refuses to run Python scraper for Boston", async () => {
     const fakeRunner = jest.fn();
@@ -54,6 +69,21 @@ describe("ukBinCollectionProvider", () => {
         {
           council: bostonCouncil,
           postcode: "SW1A 1AA",
+          houseNumber: "1",
+        },
+        fakeRunner
+      )
+    ).rejects.toThrow("disabled");
+    expect(fakeRunner).not.toHaveBeenCalled();
+  });
+
+  it("refuses to run Python scraper for Rochdale", async () => {
+    const fakeRunner = jest.fn();
+    await expect(
+      fetchViaUkBinCollection(
+        {
+          council: rochdaleCouncil,
+          postcode: "OL16 1XU",
           houseNumber: "1",
         },
         fakeRunner

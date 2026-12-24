@@ -14,7 +14,7 @@ import json
 import sys
 from typing import Any, Callable, Dict, List, Optional
 
-BLOCKED_MODULES = {"BostonBoroughCouncil"}
+BLOCKED_MODULES = {"BostonBoroughCouncil", "RochdaleCouncil"}
 
 
 def parse_collection_date(raw: str) -> str:
