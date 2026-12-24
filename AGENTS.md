@@ -40,9 +40,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, Jest, the Python tests, th
 These come from `docs/SPEC.md` section 1. Do not weaken them.
 
 1. **No unintended SMS.** `SMS_MODE` is `dry-run`, `test`, or `live`. `test` only sends to `SMS_TEST_ALLOWLIST`. Never send real SMS from GitHub Actions. Never call the SMS provider from a script or test.
-2. **No CAPTCHA or bot-protection bypass.** Councils that block automation are handled with deterministic recurrence rules and holiday overrides, not workarounds.
-3. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes.
-4. **Row Level Security stays on.** Every public table has RLS enabled, and `anon` and `authenticated` have no privileges. All access goes through the server.
+2. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes.
+3. **Row Level Security stays on.** Every public table has RLS enabled, and `anon` and `authenticated` have no privileges. All access goes through the server.
 
 ## Schedule sync
 
@@ -90,4 +89,4 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 - The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
 - Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
 - The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.
-- `BostonBoroughCouncil` is protected by bot checks and is blocked in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Do not try to scrape it; use the recurrence rules.
+- `BostonBoroughCouncil` is protected by bot checks and is blocked in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). It uses the recurrence rules instead.

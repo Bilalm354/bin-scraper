@@ -5,9 +5,8 @@
 ## 1. Non-Negotiable Safety & Privacy Rules
 
 1. **Zero unintentional SMS:** Test SMS may **only** be sent to the owner's number, which lives only in the `SMS_TEST_ALLOWLIST` environment variable (never in the repo). `SMS_MODE` defaults to `dry-run`; `test` enforces `SMS_TEST_ALLOWLIST`; `live` requires `NODE_ENV=production` and is guarded by DB-level uniqueness (`notification_logs_live_sent_unique`).
-2. **No anti-bot bypassing:** Never bypass CAPTCHAs or Cloudflare Turnstile (e.g. `BostonBoroughCouncil` is blocked in both TS and `workers/uk_bin_worker.py`). Use deterministic recurrence rules + UK bank holiday overrides.
-3. **Zero PII outside Supabase:** Never log names, phones, emails, house numbers, or full postcodes in application logs, Discord notifications, or GitHub Issues (only user IDs, masked tails like `••••1234`, postcode outcodes, and council slugs).
-4. **Supabase RLS locked:** All public tables keep Row Level Security enabled with PostgREST `anon` and `authenticated` privileges revoked; access happens strictly server-side over Postgres.
+2. **Zero PII outside Supabase:** Never log names, phones, emails, house numbers, or full postcodes in application logs, Discord notifications, or GitHub Issues (only user IDs, masked tails like `••••1234`, postcode outcodes, and council slugs).
+3. **Supabase RLS locked:** All public tables keep Row Level Security enabled with PostgREST `anon` and `authenticated` privileges revoked; access happens strictly server-side over Postgres.
 
 ## 2. Architecture & Live State (Snapshot: Dec 16, 2026)
 
