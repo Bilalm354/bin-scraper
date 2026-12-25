@@ -171,7 +171,7 @@ export function AdminDashboardClient({
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         <Card className="col-span-2 md:col-span-1">
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardDescription>Sign-up Codes (24 hours)</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
               {signUpCodes.lastDay}
