@@ -110,7 +110,6 @@ describe("verifySignupOtpAndCreateUser", () => {
 
   const baseInput = {
     name: "Alex Smith",
-    email: "alex@example.com",
     phone: "07700900123",
     houseNumber: "1",
     street: "Kashmir Road",
@@ -180,6 +179,26 @@ describe("verifySignupOtpAndCreateUser", () => {
         addressKey: "leicester:uprn:002465080597",
         isActive: true,
       })
+    );
+  });
+
+  it("signs up people whose council is not covered yet, without activating them", async () => {
+    mockInsertUser.mockResolvedValue({ id: 78 });
+    mockLookupCouncilByPostcode.mockResolvedValueOnce({
+      normalizedPostcode: "LE1 2NA",
+      adminDistrict: "Newtown",
+      council: null,
+    });
+
+    const res = await verifySignupOtpAndCreateUser(baseInput);
+
+    expect(res).toMatchObject({
+      ok: true,
+      status: "pending_setup",
+      councilName: "Newtown",
+    });
+    expect(mockInsertUser).toHaveBeenCalledWith(
+      expect.objectContaining({ councilSlug: null, isActive: false })
     );
   });
 

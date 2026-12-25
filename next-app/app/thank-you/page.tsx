@@ -17,8 +17,8 @@ export default function ThankYouPage() {
             Thank you!
           </h1>
           <CardDescription className="pt-1 text-sm sm:text-base">
-            You have successfully signed up. We&apos;ll send you a text once
-            everything is set up.
+            You have successfully signed up. Your texts will start
+            automatically once we have your bin dates.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-7 sm:px-7">

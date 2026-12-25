@@ -66,6 +66,7 @@
 
 ## 5. Phase 3+ — Future Roadmap
 
+- **Every council, driven by sign-ups:** Anyone in the UK can sign up. People we cannot text yet are saved as "Setting up" (`is_active = false`, `unsubscribed_at` null), and each new council is investigated from there.
 - **Additional council-native address/UPRN adapters:** Expand beyond the `8` current free adapters whenever new sign-ups land in councils that lack a free JSON postcode endpoint.
 - **Multi-bin recurrence in public sign-up:** Allow new Boston/recurrence residents to configure alternating bin streams (e.g. 3-weekly Refuse/Recycling + weekly Food Caddy) in one sign-up pass.
 - **Admin enhancements:** Manual test-sync trigger button and expired/unverified signup pruning from `/admin`.

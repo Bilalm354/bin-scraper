@@ -174,7 +174,7 @@ describe("sendReminders", () => {
 
     expect(sendSmsFn).toHaveBeenCalledTimes(2);
     expect(sendSmsFn.mock.calls[0][0].message).toContain(
-      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong or stop? binday.org/r/tok12345678"
+      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong day or want to stop? binday.org/r/tok12345678"
     );
 
     expect(logs).toHaveLength(2);

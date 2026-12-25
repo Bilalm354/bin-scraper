@@ -8,6 +8,8 @@ Next.js 15 · React 19 · TypeScript · Supabase Postgres (Drizzle) · Python (`
 
 **Status (Dec 2026):** live in production, texting real households across 13 councils the evening before collection, with schedule syncs twice a day.
 
+**Who can sign up:** everyone in the UK, whatever their council. If we can already get the bin dates, texts start automatically. If not, the sign-up is saved and we work on that council, then switch the texts on.
+
 See [`docs/SPEC.md`](docs/SPEC.md) for live rollout status, environment/secrets setup, and the future roadmap.
 
 ## System Architecture
@@ -37,13 +39,13 @@ flowchart LR
   - `SMS_MODE` defaults to `dry-run` (never calls Voodoo SMS).
   - `test` mode enforces an explicit `SMS_TEST_ALLOWLIST` (blocking any other number before HTTP dispatch).
   - `live` mode adds a defense-in-depth `NODE_ENV === "production"` interlock and database unique index (`notification_logs_live_sent_unique`) preventing duplicate sends.
-- **Reliable Multi-Council Coverage (`348` UK Local Authorities):**
+- **Multi-Council Lookup (`348` UK local authorities in the registry, `13` live with real households so far):**
   - Resolves UK postcodes via `postcodes.io` (ONS LAD code + name fallback), with optional **Ordnance Survey Places API** (`OS_PLACES_API_KEY`) for 1-click sign-up address selection and automatic UPRN enrichment.
   - Uses direct JSON APIs (Camden) and pure-TS `.ics` parsing where available, a pinned Python worker (`workers/uk_bin_worker.py` paired with a `selenium/standalone-chrome` service container in GitHub Actions for JS-heavy councils like St Helens and Croydon), and a deterministic calendar **Recurrence Engine + Holiday Overrides** for Cloudflare Turnstile-protected councils like **Boston Borough Council** (never bypassing CAPTCHAs).
 - **Proactive Accuracy & Self-Healing Loop:**
   - **Pre-save validation (`validateSchedule.ts`):** rejects past dates, stale/distant dates (>35 days), HTML pollution, and weekday drift outside UK bank holidays.
   - **GOV.UK Bank Holiday Watchdog (`bankHolidays.ts`):** polls `gov.uk/bank-holidays.json` and opens reminders 14 days before upcoming bank holidays for recurrence councils.
-  - **User Feedback (`binday.org/r/[token]`):** every SMS includes a token link to report wrong collections in 1 tap.
+  - **User Feedback (`binday.org/r/[token]`):** every SMS includes a token link to report a wrong day or stop texts in 1 tap.
   - **Gemini AI Issue Triage (`.github/workflows/ai-issue-triage.yml`):** automatically investigates `scraper-bug`, `inaccurate-report`, and `bank-holiday-alert` GitHub Issues using Gemini API and posts root-cause hypotheses and fix plans.
 - **Privacy & UK GDPR Compliance:**
   - Supabase Row Level Security (`ENABLE ROW LEVEL SECURITY`) with `anon`/`authenticated` PostgREST privileges revoked across all tables.

@@ -16,10 +16,6 @@ export const signUpSchema = z.object({
         .min(1, "Name is required")
         .max(120, "Name must be 120 characters or fewer")
     ),
-  email: z
-    .string()
-    .transform((v) => stripInvisibleChars(v).toLowerCase())
-    .pipe(z.string().email("Invalid email format")),
   phone: z
     .string()
     .refine(

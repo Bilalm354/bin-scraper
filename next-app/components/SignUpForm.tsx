@@ -117,7 +117,6 @@ export function SignUpForm({
     resolver: zodResolver(otpSignUpSchema),
     defaultValues: {
       name: "",
-      email: "",
       phone: "",
       houseNumber: "",
       street: "",
@@ -223,16 +222,16 @@ export function SignUpForm({
           <CardTitle className="text-2xl font-bold tracking-tight">
             {completion.status === "active"
               ? "You're All Set!"
-              : "Phone Verified & Added to Setup"}
+              : "You're Signed Up"}
           </CardTitle>
           <CardDescription className="pt-1 text-sm sm:text-base">
             {completion.status === "active"
               ? `Reminders are active${
                   completion.councilName ? ` for ${completion.councilName}` : ""
-                }. You'll get a text the evening before each collection.`
-              : `Your mobile number is verified${
-                  completion.councilName ? ` (${completion.councilName})` : ""
-                }. Once your schedule is confirmed, your weekly texts will start automatically.`}
+                }. You'll get a text the evening before each collection. If we have trouble getting your dates, we'll look into it.`
+              : `We don't have your bin dates${
+                  completion.councilName ? ` for ${completion.councilName}` : ""
+                } yet, so we'll look into it. Your texts will start automatically once it's working.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 px-5 pb-7 text-center sm:px-7">
@@ -351,7 +350,10 @@ export function SignUpForm({
           A text the night before, no app needed.
         </p>
         <CardDescription className="text-center text-[13px] text-muted-foreground">
-          Free for UK homes.{councilLine ? ` ${councilLine}` : ""}
+          Free, and every UK home can sign up.
+          {councilLine
+            ? ` ${councilLine} Not on yours yet? Sign up anyway and we'll work on it.`
+            : ""}
         </CardDescription>
       </CardHeader>
 
@@ -435,13 +437,18 @@ export function SignUpForm({
                           aria-hidden="true"
                         />
                         {lookup.supportLevel === "auto"
-                          ? "Instant Setup"
+                          ? "Automatic lookup"
                           : lookup.supportLevel === "recurrence"
-                            ? "Schedule Cycle Setup"
-                            : "Waitlist"}
+                            ? "Calendar setup"
+                            : "New council"}
                       </span>
                       <span className="text-muted-foreground">
                         {lookup.councilName || "UK Council"}
+                      </span>
+                      <span className="basis-full text-muted-foreground">
+                        {lookup.supportLevel === "coming_soon"
+                          ? "We don't cover this council yet. Sign up anyway: we'll look into it, and your texts start once it's working."
+                          : "You can sign up. If we can't get your bin dates straight away, we'll look into it."}
                       </span>
                     </div>
                   ) : null}
@@ -685,27 +692,6 @@ export function SignUpForm({
                 )}
               />
             </div>
-
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormLabel className="text-xs font-medium text-foreground/90">
-                    Email
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      autoComplete="email"
-                      placeholder="alex@example.com"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
             <FormField
               control={form.control}
