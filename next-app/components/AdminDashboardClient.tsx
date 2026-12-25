@@ -95,6 +95,8 @@ export interface AdminUpcomingCollectionRow {
 export interface AdminSignUpCodes {
   lastHour: number;
   lastDay: number;
+  /** Attempts stopped by the bot check in the last 24 hours. */
+  botBlocks: number;
   maxPerHour: number;
   maxPerDay: number;
 }
@@ -182,6 +184,9 @@ export function AdminDashboardClient({
             </CardTitle>
             <CardDescription className="tabular-nums">
               Last hour: {signUpCodes.lastHour} of {signUpCodes.maxPerHour}
+            </CardDescription>
+            <CardDescription className="tabular-nums">
+              Blocked as bots (24 hours): {signUpCodes.botBlocks}
             </CardDescription>
           </CardHeader>
         </Card>

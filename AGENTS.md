@@ -53,6 +53,7 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - The site must say plainly that texts start once the council is working. Do not promise instant setup.
 - Sign-up codes are limited to 3 an hour per phone, and 100 an hour and 300 a day in total (`lib/auth/otpLimits.ts`). Each code is a paid text, so keep a daily limit. Reaching a total limit posts a Discord alert, and `/admin` shows the counts.
 - Vercel BotID (Basic, free, no keys) runs before a code is sent (`lib/auth/isLikelyBot.ts`). `lib/auth/botCheckPaths.ts` must list every page the sign-up form is on, or every real visitor there is blocked (a test checks this). `curl` and localhost cannot prove it works: test in a real browser on a Vercel deployment.
+- Blocked attempts are saved in `bot_check_blocks` (time only) and shown in `/admin`. The 10th in an hour posts a Discord alert (`lib/auth/botCheckBlocks.ts`).
 - Sign-up does not ask for an email address. Old values were deleted in Dec 2026; leave `email_address` empty.
 
 ## Council pages and sharing

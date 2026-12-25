@@ -3,10 +3,16 @@ jest.mock("botid/server", () => ({
   checkBotId: (...args: unknown[]) => mockCheckBotId(...args),
 }));
 
+const mockRecord = jest.fn();
+jest.mock("./botCheckBlocks", () => ({
+  recordBotCheckBlock: () => mockRecord(),
+}));
+
 import { isLikelyBot } from "./isLikelyBot";
 
 describe("isLikelyBot", () => {
   beforeEach(() => {
+    mockRecord.mockReset().mockResolvedValue(undefined);
     jest.spyOn(console, "warn").mockImplementation(() => {});
     jest.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -21,6 +27,13 @@ describe("isLikelyBot", () => {
     expect(await isLikelyBot()).toBe(true);
     mockCheckBotId.mockResolvedValueOnce({ isBot: false });
     expect(await isLikelyBot()).toBe(false);
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it("still blocks a bot when saving the block fails", async () => {
+    mockRecord.mockRejectedValueOnce(new Error("db down"));
+    mockCheckBotId.mockResolvedValueOnce({ isBot: true });
+    expect(await isLikelyBot()).toBe(true);
   });
 
   it("lets people through when the check fails", async () => {

@@ -12,6 +12,7 @@ import {
   usersTable,
 } from "@/db/schema";
 import { isAdminAuthenticated } from "@/lib/auth/adminAuth";
+import { countBlocksSince } from "@/lib/auth/botCheckBlocks";
 import {
   countRecentOtps,
   MAX_GLOBAL_OTPS_PER_DAY,
@@ -39,6 +40,7 @@ export default async function AdminPage() {
     notifications,
     upcomingCollections,
     signUpCodes,
+    botBlocks,
   ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
@@ -96,12 +98,14 @@ export default async function AdminPage() {
       )
       .limit(80),
     countRecentOtps(),
+    countBlocksSince(new Date(Date.now() - 24 * 60 * 60 * 1000)),
   ]);
 
   return (
     <AdminDashboardClient
       signUpCodes={{
         ...signUpCodes,
+        botBlocks,
         maxPerHour: MAX_GLOBAL_OTPS_PER_HOUR,
         maxPerDay: MAX_GLOBAL_OTPS_PER_DAY,
       }}

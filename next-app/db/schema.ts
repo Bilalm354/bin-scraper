@@ -171,6 +171,16 @@ export const smsVerificationsTable = pgTable(
   ]
 );
 
+/** Sign-up attempts stopped by the bot check. Only the time is stored. */
+export const botCheckBlocksTable = pgTable(
+  "bot_check_blocks",
+  {
+    id: serial("id").primaryKey(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("bot_check_blocks_created_idx").on(table.createdAt)]
+);
+
 export const syncRunsTable = pgTable(
   "sync_runs",
   {

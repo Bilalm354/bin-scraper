@@ -17,8 +17,8 @@
   - **Atomic live SMS claim & active signup deduplication:** Migration `0002_reliability_and_stats.sql` enforces DB-level uniqueness on both live reminder delivery (`notification_logs_live_sent_unique` across `'sending'` and `'sent'`) and active `(phone, address_key)` pairs (`users_active_phone_address_uidx`), allowing multiple addresses per household phone while rejecting duplicate signups for the same address.
   - **Sync resilience & Node 24 workflows:** Backup GitHub Actions schedule guard widened from `5` to `10` hours; recovered `dedup:sync:<council>` issues auto-close after `2` consecutive `ok` runs across all active addresses for that council; newly opened sync issues run `.github/scripts/gemini-triage.mjs` inline; CI, Sync, and Triage workflows run on `@v7` actions (Node 24).
   - **Observability & testing hygiene:** `@vercel/analytics` mounted in `app/layout.tsx`, zero-PII **Recent SMS Reminders** and **Upcoming Cached Collections** cards added to `/admin`, dead legacy helpers removed, and mocked unit coverage enabled for `insertUser.test.ts` (`0` skipped suites).
-- **Database (`0001_v2_foundation.sql` + `0002_reliability_and_stats.sql` applied):**
-  - All `8` tables exist with RLS enabled (`users`, `upcoming_collections`, `recurrence_rules`, `holiday_overrides`, `notification_logs`, `feedback_reports`, `sms_verifications`, `sync_runs`).
+- **Database (`0001_v2_foundation.sql` + `0002_reliability_and_stats.sql` + `0003_bot_check_blocks.sql` applied):**
+  - All `9` tables exist with RLS enabled (`bot_check_blocks`, `users`, `upcoming_collections`, `recurrence_rules`, `holiday_overrides`, `notification_logs`, `feedback_reports`, `sms_verifications`, `sync_runs`).
   - **Session Pooler required:** Direct host (`db.afcoeheaxmbxhrwtsyqn.supabase.co`) is IPv6-only; GitHub Actions, Vercel, and scripts must use the IPv4 Session pooler (`aws-0-eu-west-2.pooler.supabase.com:5432`, user `postgres.afcoeheaxmbxhrwtsyqn`).
 - **Active User Roster (`20` total: `20/20` active across `13` councils and `15` unique addresses):**
   - `boston` (`7` active users across `2` addresses via `recurrence` rules + holiday overrides)
