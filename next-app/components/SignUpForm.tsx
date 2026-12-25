@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { councilCountLine } from "@/lib/stats/publicStats";
 import {
   otpSignUpSchema,
   type OtpSignUpInput,
@@ -81,7 +82,8 @@ function StepIndicator({ step }: { step: "details" | "otp" }) {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ councilCount = 0 }: { councilCount?: number }) {
+  const councilLine = councilCountLine(councilCount);
   const [step, setStep] = useState<"details" | "otp" | "done">("details");
   const [serverError, setServerError] = useState<string | null>(null);
   const [lookup, setLookup] = useState<PostcodeLookupResponse | null>(null);
@@ -337,8 +339,11 @@ export function SignUpForm() {
             Bin Day
           </h1>
         </div>
+        <p className="text-balance text-center text-base font-semibold leading-snug text-foreground">
+          A text the night before, no app needed.
+        </p>
         <CardDescription className="text-center text-[13px] text-muted-foreground">
-          Free UK text reminders the night before bin day.
+          Free for UK homes.{councilLine ? ` ${councilLine}` : ""}
         </CardDescription>
       </CardHeader>
 

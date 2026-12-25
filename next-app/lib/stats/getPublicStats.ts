@@ -12,6 +12,7 @@ import {
  * Loads aggregate counts for the public homepage. Only counts leave the
  * database. Messages are live, successfully sent reminders. Bins are the bin
  * types in each reminder's collection (1 if the collection row is gone).
+ * Councils are those with at least one active, subscribed household.
  */
 async function loadPublicStats(): Promise<PublicStats> {
   const [signups, messages, councilsRes] = await Promise.all([
@@ -36,7 +37,8 @@ async function loadPublicStats(): Promise<PublicStats> {
     db.execute<{ count: number }>(sql`
         select count(distinct council_slug)::int as count
         from users
-        where council_slug is not null and trim(council_slug) <> ''
+        where is_active and unsubscribed_at is null
+          and council_slug is not null and trim(council_slug) <> ''
       `),
   ]);
   const councils = Number(
@@ -50,7 +52,7 @@ async function loadPublicStats(): Promise<PublicStats> {
   );
 }
 
-const cachedLoad = unstable_cache(loadPublicStats, ["public-stats-v2"], {
+const cachedLoad = unstable_cache(loadPublicStats, ["public-stats-v3"], {
   revalidate: 3600,
 });
 

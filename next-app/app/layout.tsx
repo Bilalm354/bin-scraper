@@ -20,7 +20,7 @@ const dmMono = DM_Mono({
 
 export const metadata: Metadata = {
   title: "Bin Day",
-  description: "Reminders about which bin is due for collection in your area.",
+  description: "A text the night before bin day, no app needed. Free for UK homes.",
   icons: {
     icon: "/favicon.ico",
   },

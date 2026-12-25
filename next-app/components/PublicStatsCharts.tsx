@@ -147,12 +147,6 @@ export function PublicStatsCharts({ stats }: { stats: PublicStats }) {
         <CardTitle className="text-center text-xl font-bold tracking-tight">
           Bin Day so far
         </CardTitle>
-        {totals.councils > 0 && (
-          <p className="text-center text-xs text-muted-foreground">
-            Active across {nf.format(totals.councils)} UK{" "}
-            {totals.councils === 1 ? "council" : "councils"}
-          </p>
-        )}
       </CardHeader>
       <CardContent className="space-y-4 px-5 pb-6 sm:px-7">
         <div className="grid grid-cols-3 gap-2 sm:gap-3">

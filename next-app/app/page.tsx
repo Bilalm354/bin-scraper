@@ -10,7 +10,7 @@ export default async function Home() {
   return (
     <div className="flex min-h-svh w-full items-center justify-center px-4 py-6 sm:px-6 md:py-10">
       <div className="w-full max-w-xl space-y-5">
-        <SignUpForm />
+        <SignUpForm councilCount={stats?.totals.councils ?? 0} />
         {stats && stats.totals.users > 0 && <PublicStatsLazy stats={stats} />}
       </div>
     </div>

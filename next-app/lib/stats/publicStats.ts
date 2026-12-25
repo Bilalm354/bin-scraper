@@ -79,6 +79,12 @@ export function buildPublicStats(
   return { totals: { users, messages: msgs, bins, councils }, series };
 }
 
+/** Council count for the homepage header, or null when there is none to show. */
+export function councilCountLine(councils: number): string | null {
+  if (!Number.isFinite(councils) || councils < 1) return null;
+  return `Live across ${councils} ${councils === 1 ? "council" : "councils"} so far.`;
+}
+
 /**
  * Keeps one leading zero baseline point right before the first live text week
  * so the messages chart avoids a long flat tail before launch.
