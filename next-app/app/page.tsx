@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PublicStatsLazy } from "@/components/PublicStatsLazy";
 import { SignUpForm } from "@/components/SignUpForm";
+import { COUNCIL_PAGES } from "@/lib/councils/councilPages";
 import { getUkTomorrowDateString } from "@/lib/date/ukDate";
 import { getPublicStats } from "@/lib/stats/getPublicStats";
 
@@ -19,6 +21,26 @@ export default async function Home() {
           sampleDate={getUkTomorrowDateString()}
         />
         {stats && stats.totals.users > 0 && <PublicStatsLazy stats={stats} />}
+        <nav aria-labelledby="council-list" className="px-1 text-center">
+          <h2
+            id="council-list"
+            className="mb-2 text-sm font-semibold text-foreground"
+          >
+            Bin day texts by area
+          </h2>
+          <ul className="flex flex-wrap justify-center gap-x-4">
+            {COUNCIL_PAGES.map(({ slug, place }) => (
+              <li key={slug}>
+                <Link
+                  href={`/bins/${slug}`}
+                  className="inline-block py-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  {place}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
     </div>
   );

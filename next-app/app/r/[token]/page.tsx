@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ReminderPortalClient } from "@/components/ReminderPortalClient";
+import { ShareWithNeighbour } from "@/components/ShareWithNeighbour";
 import { WheelieBinIcon } from "@/components/WheelieBinIcon";
 import {
   Card,
@@ -15,6 +17,9 @@ import { formatUkShortDate, getUkDateString } from "@/lib/date/ukDate";
 import { loadPortalView } from "@/lib/reminders/portalService";
 
 export const dynamic = "force-dynamic";
+
+// Private links: keep them out of search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function ReminderPortalPage({
   params,
@@ -174,6 +179,8 @@ export default async function ReminderPortalPage({
           )}
         </CardContent>
       </Card>
+
+      <ShareWithNeighbour councilSlug={view.councilSlug} />
 
       <ReminderPortalClient
         token={token}
