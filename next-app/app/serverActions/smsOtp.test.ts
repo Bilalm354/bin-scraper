@@ -25,6 +25,11 @@ jest.mock("@/functions/discord/postToDiscordSignUpChannel", () => ({
   postToDiscordSignUpChannel: jest.fn().mockResolvedValue(undefined),
 }));
 
+const mockPostToAlertsChannel = jest.fn();
+jest.mock("@/functions/discord/postToAlertsChannel", () => ({
+  postToAlertsChannel: (...args: unknown[]) => mockPostToAlertsChannel(...args),
+}));
+
 jest.mock("@/functions/sendSms", () => ({
   sendSms: jest.fn().mockResolvedValue({
     status: "dry-run",
@@ -45,7 +50,8 @@ jest.mock("@/lib/github/reportPendingCouncil", () => ({
     mockReportPendingCouncil(...args),
 }));
 
-import { verifySignupOtpAndCreateUser } from "./smsOtp";
+import { sendSms } from "@/functions/sendSms";
+import { requestSignupOtp, verifySignupOtpAndCreateUser } from "./smsOtp";
 
 describe("verifySignupOtpAndCreateUser", () => {
   const originalEnv = process.env;
@@ -230,5 +236,59 @@ describe("verifySignupOtpAndCreateUser", () => {
       ok: false,
       error: "This mobile number is already signed up for that address.",
     });
+  });
+});
+
+describe("requestSignupOtp limits", () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...originalEnv, OTP_SECRET: "test-otp-secret" };
+    mockInsertValues.mockResolvedValue(undefined);
+    mockPostToAlertsChannel.mockResolvedValue({ sent: true });
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  // Queries run in this order: this phone (hour), everyone (hour), everyone (day).
+  const request = (phoneHour: number, hour: number, day: number) => {
+    const counts = [phoneHour, hour, day];
+    mockSelect.mockImplementation(() => ({
+      from: () => ({ where: async () => [{ value: counts.shift() }] }),
+    }));
+    return requestSignupOtp({ phone: "07700900123" });
+  };
+
+  it("sends without an alert when there is room", async () => {
+    expect(await request(0, 98, 298)).toMatchObject({ ok: true });
+    expect(sendSms).toHaveBeenCalledTimes(1);
+    expect(mockPostToAlertsChannel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["hourly", 99, 150, "in an hour"],
+    ["daily", 10, 299, "in 24 hours"],
+  ])("alerts on the code that reaches the %s limit", async (_n, hour, day, text) => {
+    expect(await request(0, hour, day)).toMatchObject({ ok: true });
+    expect(mockPostToAlertsChannel).toHaveBeenCalledTimes(1);
+    expect(mockPostToAlertsChannel.mock.calls[0][0].summary).toContain(text);
+  });
+
+  it.each([
+    ["this phone", 3, 10, 10],
+    ["the hour", 0, 100, 150],
+    ["the day", 0, 10, 300],
+  ])("sends nothing once the limit for %s is used up", async (_n, phone, hour, day) => {
+    expect(await request(phone, hour, day)).toMatchObject({ ok: false });
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(mockPostToAlertsChannel).not.toHaveBeenCalled();
+  });
+
+  it("still sends the code when the Discord alert fails", async () => {
+    mockPostToAlertsChannel.mockRejectedValueOnce(new Error("Discord is down"));
+    expect(await request(0, 99, 150)).toMatchObject({ ok: true });
   });
 });
