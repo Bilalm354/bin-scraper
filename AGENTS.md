@@ -110,6 +110,7 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 ## Gotchas
 
 - The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
+- Vercel's Hobby plan allows 100 deployments a day across every project on the account, and every push to a branch uses one. Once it is used up, nothing reaches production for up to 24 hours. Batch commits before pushing. Dependabot branches skip previews (`git.deploymentEnabled` in `next-app/vercel.json`), so rely on CI for them, or push the changes to a normal branch to get a preview.
 - Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
 - The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.
 - `BostonBoroughCouncil` and `RochdaleCouncil` are blocked by WAF/bot checks and disabled in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Both use deterministic recurrence rules and holiday overrides instead.
