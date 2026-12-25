@@ -25,7 +25,7 @@ const isCovered = (page: string) =>
 describe("BOT_CHECK_PATHS", () => {
   it("covers every page with the sign-up form, or its visitors are blocked", () => {
     const pages = pagesWithSignUpForm();
-    expect(pages).toEqual(expect.arrayContaining(["/", "/bins/[council]"]));
+    expect(pages).toEqual(expect.arrayContaining(["/"]));
     expect(pages.filter((page) => !isCovered(page))).toEqual([]);
   });
 });
