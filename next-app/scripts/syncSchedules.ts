@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { and, desc, eq, gt, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -20,6 +20,10 @@ import {
 import { buildAddressKey } from "../lib/normalize";
 import { fetchForAddress } from "../lib/providers/fetchForAddress";
 import {
+  applyHolidayOverrides,
+  findUnconfirmedHolidayDates,
+} from "../lib/schedules/applyHolidayOverrides";
+import {
   fetchUkBankHolidays,
   getUpcomingUnverifiedHolidays,
   type BankHolidayEvent,
@@ -28,7 +32,10 @@ import {
   shouldAutoCloseCouncilIssue,
   type SyncRunStatusRow,
 } from "../lib/schedules/recoveryCheck";
-import { validateSchedule } from "../lib/schedules/validateSchedule";
+import {
+  validateSchedule,
+  type ScheduleValidationResult,
+} from "../lib/schedules/validateSchedule";
 import { writeRunSummary } from "../lib/github/writeRunSummary";
 
 function getUkTodayIso(): string {
@@ -83,6 +90,12 @@ async function runSync(includeInactive: boolean): Promise<number> {
       error: error instanceof Error ? error.message : String(error),
     });
   }
+
+  const holidayOverrides = await db.select().from(holidayOverridesTable);
+  const unconfirmedHolidays: Array<{
+    councilSlug: string;
+    holiday: BankHolidayEvent;
+  }> = [];
 
   const targetUsers = await db
     .select()
@@ -187,7 +200,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
     }
 
     try {
-      const collections = await fetchForAddress({
+      const fetched = await fetchForAddress({
         addressKey: group.addressKey,
         council,
         postcode: group.postcode,
@@ -198,12 +211,54 @@ async function runSync(includeInactive: boolean): Promise<number> {
         fromDate: todayStr,
       });
 
-      const validation = validateSchedule({
-        collections,
-        todayStr,
+      // Recurrence schedules already include these changes.
+      const councilOverrides =
+        council.providerMode === "recurrence"
+          ? []
+          : holidayOverrides.filter((o) => o.councilSlug === council.councilSlug);
+      const { collections, movedFrom } = applyHolidayOverrides({
+        collections: fetched,
+        overrides: councilOverrides,
         expectedWeekday: group.expectedWeekday,
         bankHolidays,
+        todayStr,
       });
+
+      if (group.hasActiveUser && council.providerMode !== "recurrence") {
+        for (const holiday of findUnconfirmedHolidayDates({
+          collections,
+          overrides: councilOverrides,
+          bankHolidays,
+        })) {
+          unconfirmedHolidays.push({ councilSlug: council.councilSlug, holiday });
+        }
+      }
+
+      // The old date may sit after every fresh date, where the cleanup below
+      // does not look, and a reminder would still go out for it.
+      if (movedFrom.length > 0) {
+        await db
+          .delete(upcomingCollectionsTable)
+          .where(
+            and(
+              eq(upcomingCollectionsTable.addressKey, group.addressKey),
+              gt(upcomingCollectionsTable.collectionDate, todayStr),
+              inArray(upcomingCollectionsTable.collectionDate, movedFrom)
+            )
+          );
+      }
+
+      // The council still lists only a collection that already happened early.
+      const onlyMovedToPast = fetched.length > 0 && collections.length === 0;
+
+      const validation: ScheduleValidationResult = onlyMovedToPast
+        ? { status: "ok", validCollections: [] }
+        : validateSchedule({
+            collections,
+            todayStr,
+            expectedWeekday: group.expectedWeekday,
+            bankHolidays,
+          });
 
       const durationMs = Date.now() - addrStart;
 
@@ -438,16 +493,24 @@ async function runSync(includeInactive: boolean): Promise<number> {
     }
   }
 
-  // Bank Holiday Watchdog for recurrence councils (e.g. Boston)
-  if (recurrenceCouncilsInUse.size > 0 && bankHolidays.length > 0) {
-    const existingOverrides = await db.select().from(holidayOverridesTable);
-    const unverified = getUpcomingUnverifiedHolidays({
+  // Bank Holiday Watchdog: recurrence councils (e.g. Boston) for every upcoming
+  // holiday, scraped councils only when a collection lands on the holiday itself.
+  if (bankHolidays.length > 0) {
+    const recurrenceAlerts = getUpcomingUnverifiedHolidays({
       holidays: bankHolidays,
-      existingOverrides,
+      existingOverrides: holidayOverrides,
       councilSlugs: Array.from(recurrenceCouncilsInUse),
       todayStr,
       lookaheadDays: 14,
     });
+    const unverified = Array.from(
+      new Map(
+        [...recurrenceAlerts, ...unconfirmedHolidays].map((a) => [
+          `${a.councilSlug}:${a.holiday.date}`,
+          a,
+        ])
+      ).values()
+    );
 
     for (const alert of unverified) {
       console.warn({
@@ -460,9 +523,11 @@ async function runSync(includeInactive: boolean): Promise<number> {
       const issueRes = await createOrUpdateIssue({
         title: `Confirm bank holiday schedule: ${alert.councilSlug} (${alert.holiday.title} - ${alert.holiday.date})`,
         body: [
-          `Upcoming UK bank holiday **${alert.holiday.title}** on \`${alert.holiday.date}\` is within 14 days.`,
+          `Upcoming UK bank holiday **${alert.holiday.title}** on \`${alert.holiday.date}\` needs checking for \`${alert.councilSlug}\`.`,
           "",
-          `Council \`${alert.councilSlug}\` uses deterministic recurrence rules and has no verified entry in \`holiday_overrides\` around this date.`,
+          recurrenceCouncilsInUse.has(alert.councilSlug)
+            ? "It uses recurrence rules and has no verified entry in `holiday_overrides` around this date."
+            : "The council's own feed lists a collection on the bank holiday itself, which most councils move. Reminders will go out for that date unless it is changed.",
           "",
           "Action: Check the council's bank holiday collection notice and add an override (or confirm no change) in `/admin`.",
         ].join("\n"),

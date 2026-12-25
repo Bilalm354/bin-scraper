@@ -16,6 +16,19 @@ from typing import Any, Callable, Dict, List, Optional
 
 BLOCKED_MODULES = {"BostonBoroughCouncil", "RochdaleCouncil"}
 
+# These councils publish dates without a year and the library stamps the current
+# one on them, so in December "2 January" comes back as last January.
+YEARLESS_MODULES = {"WestSuffolkCouncil"}
+YEAR_ROLLOVER_DAYS = 180
+
+
+def roll_past_year_forward(iso_date: str, today: str) -> str:
+    """Move a date that is over half a year old to the same day next year."""
+    value = dt.date.fromisoformat(iso_date)
+    if (dt.date.fromisoformat(today) - value).days <= YEAR_ROLLOVER_DAYS:
+        return iso_date
+    return value.replace(year=value.year + 1).isoformat()
+
 
 def parse_collection_date(raw: str) -> str:
     value = (raw or "").strip()
@@ -30,6 +43,7 @@ def parse_collection_date(raw: str) -> str:
 def normalize_ukbcd_payload(
     raw_output: Any,
     from_date: Optional[str] = None,
+    yearless: bool = False,
 ) -> List[Dict[str, Any]]:
     payload = json.loads(raw_output) if isinstance(raw_output, str) else raw_output
     if not isinstance(payload, dict) or not isinstance(payload.get("bins"), list):
@@ -44,6 +58,10 @@ def normalize_ukbcd_payload(
         if not bin_type or not raw_date:
             continue
         iso_date = parse_collection_date(raw_date)
+        if yearless:
+            iso_date = roll_past_year_forward(
+                iso_date, from_date or dt.date.today().isoformat()
+            )
         if from_date and iso_date < from_date:
             continue
         grouped.setdefault(iso_date, set()).add(bin_type)
@@ -126,7 +144,9 @@ def run_worker(
             webdriver_url=webdriver_url,
             local_browser=local_browser,
         )
-        collections = normalize_ukbcd_payload(raw, from_date=from_date)
+        collections = normalize_ukbcd_payload(
+            raw, from_date=from_date, yearless=module in YEARLESS_MODULES
+        )
         return {
             "ok": True,
             "collections": collections,
