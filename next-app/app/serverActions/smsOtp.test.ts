@@ -50,6 +50,11 @@ jest.mock("@/lib/github/reportPendingCouncil", () => ({
     mockReportPendingCouncil(...args),
 }));
 
+const mockIsLikelyBot = jest.fn();
+jest.mock("@/lib/auth/isLikelyBot", () => ({
+  isLikelyBot: () => mockIsLikelyBot(),
+}));
+
 import { sendSms } from "@/functions/sendSms";
 import { requestSignupOtp, verifySignupOtpAndCreateUser } from "./smsOtp";
 
@@ -247,6 +252,7 @@ describe("requestSignupOtp limits", () => {
     process.env = { ...originalEnv, OTP_SECRET: "test-otp-secret" };
     mockInsertValues.mockResolvedValue(undefined);
     mockPostToAlertsChannel.mockResolvedValue({ sent: true });
+    mockIsLikelyBot.mockResolvedValue(false);
   });
 
   afterAll(() => {
@@ -261,6 +267,16 @@ describe("requestSignupOtp limits", () => {
     }));
     return requestSignupOtp({ phone: "07700900123" });
   };
+
+  it("sends nothing to a bot", async () => {
+    mockIsLikelyBot.mockResolvedValue(true);
+    expect(await request(0, 0, 0)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("real person"),
+    });
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(mockInsertValues).not.toHaveBeenCalled();
+  });
 
   it("sends without an alert when there is room", async () => {
     expect(await request(0, 98, 298)).toMatchObject({ ok: true });

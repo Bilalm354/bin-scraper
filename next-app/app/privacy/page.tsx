@@ -43,6 +43,10 @@ export default function PrivacyPage() {
                 your number or send marketing messages.
               </li>
               <li>
+                <strong>Bot check:</strong> Vercel BotID checks that sign-ups
+                come from a real browser before we send a code.
+              </li>
+              <li>
                 <strong>Council lookups:</strong> Postcodes/addresses are checked
                 against <code>postcodes.io</code> and your local council&apos;s
                 collection schedule service. Application logs and Discord alerts

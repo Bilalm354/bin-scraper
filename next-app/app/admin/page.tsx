@@ -12,6 +12,11 @@ import {
   usersTable,
 } from "@/db/schema";
 import { isAdminAuthenticated } from "@/lib/auth/adminAuth";
+import {
+  countRecentOtps,
+  MAX_GLOBAL_OTPS_PER_DAY,
+  MAX_GLOBAL_OTPS_PER_HOUR,
+} from "@/lib/auth/otpLimits";
 import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
 
@@ -33,6 +38,7 @@ export default async function AdminPage() {
     syncRuns,
     notifications,
     upcomingCollections,
+    signUpCodes,
   ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
@@ -89,10 +95,16 @@ export default async function AdminPage() {
         asc(upcomingCollectionsTable.councilSlug)
       )
       .limit(80),
+    countRecentOtps(),
   ]);
 
   return (
     <AdminDashboardClient
+      signUpCodes={{
+        ...signUpCodes,
+        maxPerHour: MAX_GLOBAL_OTPS_PER_HOUR,
+        maxPerDay: MAX_GLOBAL_OTPS_PER_DAY,
+      }}
       users={users.map((u) => ({
         id: u.id,
         maskedPhone: maskPhoneForDisplay(u.phone),
