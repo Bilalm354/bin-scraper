@@ -54,6 +54,12 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - Sign-up codes are limited to 3 an hour per phone, and 100 an hour and 300 a day in total (`app/serverActions/smsOtp.ts`). Each code is a paid text and there is no bot check, so keep a daily limit. Reaching a total limit posts a Discord alert.
 - Sign-up does not ask for an email address. Old values were deleted in Dec 2026; leave `email_address` empty.
 
+## Council pages and sharing
+
+- `/bins/<slug>` pages, the homepage area list and the sitemap all come from `next-app/lib/councils/councilPages.ts`. **When a council goes live, add it there.** The list is hand-written on purpose: never build a public page from a household's rows.
+- "Tell a neighbour" (`components/ShareWithNeighbour.tsx`) is on the portal, the sign-up success screen and council pages. Keep it out of the SMS: we promise no marketing texts, and it adds segments. It must only share public pages, never a `/r/` link.
+- `lib/analytics/analyticsUrl.ts` removes `/r/` tokens before a visit is counted, and counts shared links under `/shared`.
+
 ## Schedule sync
 
 - `scripts/syncSchedules.ts` fetches collections per address, validates them with `lib/schedules/validateSchedule.ts`, and writes `upcoming_collections`, `sync_runs`, and the legacy user fields.
