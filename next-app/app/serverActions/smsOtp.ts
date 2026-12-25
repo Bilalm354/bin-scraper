@@ -19,6 +19,7 @@ import {
 } from "@/lib/auth/otp";
 import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
 import { getAuthEnv } from "@/lib/env";
+import { reportPendingCouncil } from "@/lib/github/reportPendingCouncil";
 import {
   buildAddressKey,
   extractPostcodeOutcode,
@@ -332,6 +333,28 @@ export async function verifySignupOtpAndCreateUser(
       });
     } catch {
       // Non-fatal
+    }
+
+    if (!shouldAutoActivate) {
+      try {
+        await reportPendingCouncil({
+          userId,
+          councilSlug,
+          councilName: lookupCouncil?.name ?? adminDistrict,
+          reason: !lookupCouncil
+            ? "not_covered"
+            : lookupCouncil.providerMode === "recurrence"
+              ? "needs_calendar"
+              : "needs_uprn",
+        });
+      } catch (error) {
+        // Non-fatal: the sign-up is saved either way
+        console.error({
+          msg: "Failed opening council request issue",
+          userId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
 
     return {

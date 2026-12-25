@@ -39,6 +39,12 @@ jest.mock("@/lib/councils/resolveCouncil", () => ({
     mockLookupCouncilByPostcode(...args),
 }));
 
+const mockReportPendingCouncil = jest.fn();
+jest.mock("@/lib/github/reportPendingCouncil", () => ({
+  reportPendingCouncil: (...args: unknown[]) =>
+    mockReportPendingCouncil(...args),
+}));
+
 import { verifySignupOtpAndCreateUser } from "./smsOtp";
 
 describe("verifySignupOtpAndCreateUser", () => {
@@ -180,9 +186,13 @@ describe("verifySignupOtpAndCreateUser", () => {
         isActive: true,
       })
     );
+    expect(mockReportPendingCouncil).not.toHaveBeenCalled();
   });
 
   it("signs up people whose council is not covered yet, without activating them", async () => {
+    // A GitHub outage must not lose the sign-up.
+    mockReportPendingCouncil.mockRejectedValueOnce(new Error("GitHub is down"));
+    const errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
     mockInsertUser.mockResolvedValue({ id: 78 });
     mockLookupCouncilByPostcode.mockResolvedValueOnce({
       normalizedPostcode: "LE1 2NA",
@@ -200,6 +210,13 @@ describe("verifySignupOtpAndCreateUser", () => {
     expect(mockInsertUser).toHaveBeenCalledWith(
       expect.objectContaining({ councilSlug: null, isActive: false })
     );
+    expect(mockReportPendingCouncil).toHaveBeenCalledWith({
+      userId: 78,
+      councilSlug: null,
+      councilName: "Newtown",
+      reason: "not_covered",
+    });
+    errorLog.mockRestore();
   });
 
   it("maps a Postgres 23505 race condition on insertUser to the duplicate-address error", async () => {
