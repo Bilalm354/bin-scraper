@@ -53,7 +53,7 @@ export function diffDaysIso(laterDate: string, earlierDate: string): number {
   );
 }
 
-function findMatchingOverride(
+export function findMatchingOverride(
   occurrenceDate: string,
   binType: string,
   overrides: HolidayOverrideInput[]

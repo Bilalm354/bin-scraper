@@ -50,6 +50,9 @@ These come from `docs/SPEC.md` section 1. Do not weaken them.
 - Cached dates that the council no longer lists are removed, within the window the provider just returned.
 - Festive period (18 Dec to 16 Jan) and UK bank holidays (±7 days) widen the allowance for weekday changes.
 
+- `holiday_overrides` apply to every council (`lib/schedules/applyHolidayOverrides.ts`). For scraped councils a date only moves while it is still on the address's usual weekday, because some councils already return the revised day. A scraped collection that lands on a bank holiday with no override raises an alert.
+- `YEARLESS_MODULES` in the Python worker lists councils whose dates have no year. The library stamps the current one, so January dates need rolling forward in December.
+
 ### How the sync is started
 
 - **Primary:** Vercel Cron calls `/api/cron/trigger-sync` at 05:15 and 15:45 UTC. That route dispatches the `sync-schedules.yml` workflow using `GITHUB_TOKEN`.
