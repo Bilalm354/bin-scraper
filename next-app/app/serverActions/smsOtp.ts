@@ -9,6 +9,7 @@ import {
   smsVerificationsTable,
   usersTable,
 } from "@/db/schema";
+import { postToAlertsChannel } from "@/functions/discord/postToAlertsChannel";
 import { postToDiscordSignUpChannel } from "@/functions/discord/postToDiscordSignUpChannel";
 import { sendSms } from "@/functions/sendSms";
 import {
@@ -34,7 +35,10 @@ import {
 } from "@/lib/validation/signUpSchema";
 
 const MAX_OTPS_PER_PHONE_PER_HOUR = 3;
-const MAX_GLOBAL_OTPS_PER_HOUR = 20;
+// Every code is a paid text. The hourly limit leaves room for a busy spell; the
+// daily one caps what abuse could cost, since sign-up has no bot check.
+const MAX_GLOBAL_OTPS_PER_HOUR = 100;
+const MAX_GLOBAL_OTPS_PER_DAY = 300;
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -82,16 +86,31 @@ export async function requestSignupOtp({
       };
     }
 
-    const [globalRow] = await db
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [hourRow] = await db
       .select({ value: count() })
       .from(smsVerificationsTable)
       .where(gte(smsVerificationsTable.createdAt, oneHourAgo));
+    const [dayRow] = await db
+      .select({ value: count() })
+      .from(smsVerificationsTable)
+      .where(gte(smsVerificationsTable.createdAt, oneDayAgo));
+    const sentThisHour = hourRow?.value ?? 0;
+    const sentToday = dayRow?.value ?? 0;
 
-    if ((globalRow?.value ?? 0) >= MAX_GLOBAL_OTPS_PER_HOUR) {
+    if (sentToday >= MAX_GLOBAL_OTPS_PER_DAY) {
       return {
         ok: false,
         error:
-          "Verification service is busy right now. Please try again shortly.",
+          "We've had a lot of sign-ups today and can't send more codes yet. Please try again tomorrow.",
+      };
+    }
+
+    if (sentThisHour >= MAX_GLOBAL_OTPS_PER_HOUR) {
+      return {
+        ok: false,
+        error:
+          "We're getting a lot of sign-ups right now. Please try again in an hour.",
       };
     }
 
@@ -117,6 +136,17 @@ export async function requestSignupOtp({
         error:
           "SMS verification is currently restricted to allowlisted test numbers.",
       };
+    }
+
+    // Alert on the code that uses up a limit, not on every blocked attempt.
+    const reachedDaily = sentToday + 1 >= MAX_GLOBAL_OTPS_PER_DAY;
+    if (reachedDaily || sentThisHour + 1 >= MAX_GLOBAL_OTPS_PER_HOUR) {
+      await postToAlertsChannel({
+        title: "Sign-up Code Limit Reached",
+        summary: reachedDaily
+          ? `${MAX_GLOBAL_OTPS_PER_DAY} codes sent in 24 hours. New sign-ups are blocked until older codes age out.`
+          : `${MAX_GLOBAL_OTPS_PER_HOUR} codes sent in an hour. New sign-ups are blocked for up to an hour.`,
+      }).catch(() => {});
     }
 
     const devPreviewCode =
