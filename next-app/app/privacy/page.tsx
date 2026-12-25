@@ -52,6 +52,11 @@ export default function PrivacyPage() {
                 collection schedule service. Application logs and Discord alerts
                 redact all personal information.
               </li>
+              <li>
+                <strong>Visitor counts:</strong> Vercel Web Analytics counts page
+                visits without cookies. Your private reminder link is removed from
+                the page address first.
+              </li>
             </ul>
           </section>
 
