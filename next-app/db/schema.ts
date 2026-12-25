@@ -35,6 +35,7 @@ export const usersTable = pgTable(
     consentGivenAt: timestamp("consent_given_at"),
     unsubscribedAt: timestamp("unsubscribed_at"),
     manageToken: text("manage_token").unique(),
+    calendarToken: text("calendar_token"),
     expectedWeekday: integer("expected_weekday"),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -42,6 +43,7 @@ export const usersTable = pgTable(
     index("users_address_key_idx").on(table.addressKey),
     index("users_council_slug_idx").on(table.councilSlug),
     index("users_active_idx").on(table.isActive),
+    uniqueIndex("users_calendar_token_uidx").on(table.calendarToken),
   ]
 );
 

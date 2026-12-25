@@ -61,7 +61,9 @@ export default function PrivacyPage() {
               Every reminder SMS contains a private one-tap link (
               <code>binday.org/r/...</code>) where you can report wrong reminders,
               pause texts immediately, or permanently erase your account and all
-              associated logs. You can also contact{" "}
+              associated logs. If you create a calendar link there, it shows only
+              bin types and dates, and you can reset it anytime. You can also
+              contact{" "}
               <a
                 href="mailto:help@binday.org"
                 className="text-foreground underline underline-offset-4"

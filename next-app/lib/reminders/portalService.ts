@@ -8,10 +8,10 @@ import {
   usersTable,
 } from "../../db/schema";
 import { postToAlertsChannel } from "../../functions/discord/postToAlertsChannel";
-import { findCouncilByLegacyWebsite, findCouncilBySlug } from "../councils/resolveCouncil";
 import { getUkDateString } from "../date/ukDate";
 import { createOrUpdateIssue, redactPotentialPii } from "../github/createOrUpdateIssue";
-import { buildAddressKey, extractPostcodeOutcode, maskPhoneForDisplay, stripInvisibleChars } from "../normalize";
+import { extractPostcodeOutcode, maskPhoneForDisplay, stripInvisibleChars } from "../normalize";
+import { resolvePortalAddressKey, resolvePortalCouncil } from "./portalAddress";
 
 export const FEEDBACK_CATEGORIES = [
   "wrong_day",
@@ -53,6 +53,7 @@ export interface ResolvedPortalContext {
     addressKey: string | null;
     isActive: boolean | null;
     unsubscribedAt: Date | null;
+    calendarToken: string | null;
   };
   notificationLog: {
     id: number;
@@ -109,6 +110,7 @@ export const defaultPortalStore: PortalStore = {
           addressKey: usersTable.addressKey,
           isActive: usersTable.isActive,
           unsubscribedAt: usersTable.unsubscribedAt,
+          calendarToken: usersTable.calendarToken,
         })
         .from(usersTable)
         .where(eq(usersTable.id, logRow.userId))
@@ -137,6 +139,7 @@ export const defaultPortalStore: PortalStore = {
         addressKey: usersTable.addressKey,
         isActive: usersTable.isActive,
         unsubscribedAt: usersTable.unsubscribedAt,
+        calendarToken: usersTable.calendarToken,
       })
       .from(usersTable)
       .where(eq(usersTable.manageToken, cleanToken))
@@ -210,6 +213,8 @@ export interface PortalViewData {
   /** Signed up, but we cannot text them until their council is set up. */
   isSettingUp: boolean;
   reportedDate: string | null;
+  /** Null until the user asks for a calendar link. */
+  calendarToken: string | null;
   upcoming: Array<{ collectionDate: string; binTypes: string[] }>;
 }
 
@@ -221,23 +226,12 @@ export async function loadPortalView(
   if (!ctx) return null;
 
   const { user, notificationLog } = ctx;
-  const council =
-    (user.councilSlug ? findCouncilBySlug(user.councilSlug) : null) ??
-    findCouncilByLegacyWebsite(user.councilWebsite);
+  const council = resolvePortalCouncil(user);
   const councilSlug = council?.councilSlug ?? user.councilSlug ?? "pending";
   const councilName = council?.name ?? "Pending council setup";
 
-  const addressKey =
-    user.addressKey ||
-    buildAddressKey({
-      councilSlug,
-      uprn: user.uprn,
-      postcode: user.postcode,
-      houseNumber: user.houseNumber,
-    });
-
   const upcoming = await store.getUpcomingCollections(
-    addressKey,
+    resolvePortalAddressKey(user),
     getUkDateString()
   );
 
@@ -249,6 +243,7 @@ export async function loadPortalView(
     isSubscribed: Boolean(user.isActive) && !user.unsubscribedAt,
     isSettingUp: !user.isActive && !user.unsubscribedAt,
     reportedDate: notificationLog?.collectionDate ?? null,
+    calendarToken: user.calendarToken,
     upcoming,
   };
 }
@@ -278,9 +273,7 @@ export async function submitPortalFeedback(
     return { ok: false, error: "This management link is invalid or expired." };
   }
 
-  const council =
-    (ctx.user.councilSlug ? findCouncilBySlug(ctx.user.councilSlug) : null) ??
-    findCouncilByLegacyWebsite(ctx.user.councilWebsite);
+  const council = resolvePortalCouncil(ctx.user);
   const councilSlug = council?.councilSlug ?? ctx.user.councilSlug ?? "unknown";
   const collectionDate = ctx.notificationLog?.collectionDate ?? null;
   const sanitizedNote = parsed.data.note

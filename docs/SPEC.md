@@ -20,6 +20,7 @@
 - **Database (`0001_v2_foundation.sql` + `0002_reliability_and_stats.sql` applied):**
   - All `8` tables exist with RLS enabled (`users`, `upcoming_collections`, `recurrence_rules`, `holiday_overrides`, `notification_logs`, `feedback_reports`, `sms_verifications`, `sync_runs`).
   - **Session Pooler required:** Direct host (`db.afcoeheaxmbxhrwtsyqn.supabase.co`) is IPv6-only; GitHub Actions, Vercel, and scripts must use the IPv4 Session pooler (`aws-0-eu-west-2.pooler.supabase.com:5432`, user `postgres.afcoeheaxmbxhrwtsyqn`).
+  - `0003_calendar_token.sql` adds `users.calendar_token` for the private calendar link (`/cal/<token>.ics`). Apply it before deploying the code that reads it.
 - **Active User Roster (`20` total: `20/20` active across `13` councils and `15` unique addresses):**
   - `boston` (`7` active users across `2` addresses via `recurrence` rules + holiday overrides)
   - `rochdale` (`1` active user across `1` address via `recurrence` rules + holiday overrides; AchieveService returns CloudFront 403 from cloud IPs including Vercel `lhr1`)

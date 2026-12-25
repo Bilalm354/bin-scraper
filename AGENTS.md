@@ -52,6 +52,12 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - The site must say plainly that texts start once the council is working. Do not promise instant setup.
 - Sign-up does not ask for an email address. `email_address` only holds values from older sign-ups.
 
+## Calendar link
+
+- `/cal/<calendar_token>.ics` is a public feed. It may contain only bin types and dates: never an address, postcode, council, name or phone.
+- `users.calendar_token` is separate from `manage_token`, so a shared calendar never opens the reminder page. It is null until the user asks for a link, and resetting it kills the old link at once (the feed is never cached).
+- The sync also covers people who paused texts but have a calendar link. They are never texted.
+
 ## Schedule sync
 
 - `scripts/syncSchedules.ts` fetches collections per address, validates them with `lib/schedules/validateSchedule.ts`, and writes `upcoming_collections`, `sync_runs`, and the legacy user fields.
@@ -98,6 +104,7 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 
 ## Gotchas
 
+- Several queries select every `users` column, so apply a migration that adds one before merging the code that uses it.
 - The Supabase direct host is IPv6-only. Use the IPv4 Session Pooler in `DATABASE_URL` for GitHub Actions and Vercel (see `docs/SPEC.md` section 2).
 - Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
 - The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.

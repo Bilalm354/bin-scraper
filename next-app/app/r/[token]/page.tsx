@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import Link from "next/link";
+import { CalendarLinkCard } from "@/components/CalendarLinkCard";
 import { ReminderPortalClient } from "@/components/ReminderPortalClient";
 import { WheelieBinIcon } from "@/components/WheelieBinIcon";
 import {
@@ -50,6 +52,7 @@ export default async function ReminderPortalPage({
     );
   }
 
+  const host = (await headers()).get("host") ?? "www.binday.org";
   const todayIso = getUkDateString();
   const [nextCollection, ...laterCollections] = view.upcoming;
   const nextLabel = nextCollection
@@ -174,6 +177,12 @@ export default async function ReminderPortalPage({
           )}
         </CardContent>
       </Card>
+
+      <CalendarLinkCard
+        token={token}
+        host={host}
+        initialCalendarToken={view.calendarToken}
+      />
 
       <ReminderPortalClient
         token={token}

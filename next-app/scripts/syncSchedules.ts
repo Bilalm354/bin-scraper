@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -103,7 +103,14 @@ async function runSync(includeInactive: boolean): Promise<number> {
     .where(
       includeInactive
         ? isNull(usersTable.unsubscribedAt)
-        : and(eq(usersTable.isActive, true), isNull(usersTable.unsubscribedAt))
+        : or(
+            and(eq(usersTable.isActive, true), isNull(usersTable.unsubscribedAt)),
+            // Texts are paused, but their calendar link still needs new dates.
+            and(
+              isNotNull(usersTable.unsubscribedAt),
+              isNotNull(usersTable.calendarToken)
+            )
+          )
     );
 
   const groupsByAddress = new Map<string, AddressSyncGroup>();
@@ -111,7 +118,8 @@ async function runSync(includeInactive: boolean): Promise<number> {
   const unresolvedInactiveUserIds: number[] = [];
 
   for (const user of targetUsers) {
-    const isActiveUser = Boolean(user.isActive);
+    // Paused users are only selected for their calendar link, so a failure still matters.
+    const isActiveUser = Boolean(user.isActive || user.unsubscribedAt);
     const council =
       (user.councilSlug ? findCouncilBySlug(user.councilSlug) : null) ??
       findCouncilByLegacyWebsite(user.councilWebsite);

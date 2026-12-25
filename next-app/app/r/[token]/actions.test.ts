@@ -20,6 +20,7 @@ describe("reminder portal service", () => {
       addressKey: "boston:sw1a1aa:1",
       isActive: true,
       unsubscribedAt: null,
+      calendarToken: null,
     },
     notificationLog: {
       id: 7,
@@ -83,6 +84,7 @@ describe("reminder portal service", () => {
       isSubscribed: true,
       isSettingUp: false,
       reportedDate: "2026-12-14",
+      calendarToken: null,
       upcoming: [
         { collectionDate: "2026-12-14", binTypes: ["Blue Recycling Bin"] },
       ],

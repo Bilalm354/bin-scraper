@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { issueCalendarToken } from "@/lib/calendar/calendarFeed";
 import {
   eraseUserFromPortal,
   submitPortalFeedback,
@@ -29,6 +30,14 @@ export async function toggleSubscription(input: {
     revalidatePath(`/r/${input.token}`);
   }
   return result;
+}
+
+export async function createCalendarLink({ token }: { token: string }) {
+  return issueCalendarToken({ token, reset: false });
+}
+
+export async function resetCalendarLink({ token }: { token: string }) {
+  return issueCalendarToken({ token, reset: true });
 }
 
 export async function deleteMyData(input: { token: string }) {
