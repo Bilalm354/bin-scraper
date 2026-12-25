@@ -6,6 +6,7 @@ const SITE = "https://www.binday.org";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE}/` },
+    { url: `${SITE}/bins` },
     ...COUNCIL_PAGES.map(({ slug }) => ({ url: `${SITE}/bins/${slug}` })),
     { url: `${SITE}/privacy` },
   ];
