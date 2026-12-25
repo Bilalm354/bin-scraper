@@ -86,12 +86,9 @@ function StepIndicator({ step }: { step: "details" | "otp" }) {
 
 export function SignUpForm({
   councilCount = 0,
-  place,
   sampleDate,
 }: {
   councilCount?: number;
-  /** Set on a council's own page, to name the area in the heading. */
-  place?: string;
   /** Date (YYYY-MM-DD) shown in the example text until the browser updates it. */
   sampleDate: string;
 }) {
@@ -355,7 +352,7 @@ export function SignUpForm({
             <WheelieBinIcon className="h-[19px] w-[19px]" />
           </span>
           <h1 className="text-[25px] font-bold leading-tight tracking-tight text-foreground">
-            {place ? `${place} bin day texts` : "Bin Day"}
+            Bin Day
           </h1>
         </div>
         <p className="text-balance text-center text-base font-semibold leading-snug text-foreground">
