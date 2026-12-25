@@ -40,7 +40,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, Jest, the Python tests, th
 These come from `docs/SPEC.md` section 1. Do not weaken them.
 
 1. **No unintended SMS.** `SMS_MODE` is `dry-run`, `test`, or `live`. `test` only sends to `SMS_TEST_ALLOWLIST`. Never send real SMS from GitHub Actions. Never call the SMS provider from a script or test.
-2. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes.
+2. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes. Drizzle puts query parameters in its error messages, so `db/redactQueryErrors.ts` strips them. Keep it in place, and extend it before using `db.transaction()`.
 3. **Row Level Security stays on.** Every public table has RLS enabled, and `anon` and `authenticated` have no privileges. All access goes through the server.
 
 ## Who can sign up
