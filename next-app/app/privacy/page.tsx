@@ -25,9 +25,7 @@ export default function PrivacyPage() {
               and optional street/UPRN) strictly to look up your local
               council&apos;s waste collection dates and text you the evening
               before a collection. If we do not cover your council yet, we keep
-              the same details so we can add it and start your texts. We no longer
-              ask for an email address, but still hold one for some people who
-              signed up when we did.
+              the same details so we can add it and start your texts.
             </p>
           </section>
 
