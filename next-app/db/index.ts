@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { redactQueryErrors } from "./redactQueryErrors";
 import * as schema from "./schema";
 
 config({ path: ".env" });
@@ -21,7 +22,7 @@ export function getSqlClient() {
 
 export function getDb(): PostgresJsDatabase<typeof schema> {
   if (!_db) {
-    _db = drizzle({ client: getSqlClient(), schema });
+    _db = redactQueryErrors(drizzle({ client: getSqlClient(), schema }));
   }
   return _db;
 }
