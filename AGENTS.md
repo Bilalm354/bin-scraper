@@ -51,7 +51,8 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - If not (unknown council, or a UPRN or calendar dates are missing), they are saved with `is_active = false` and `unsubscribed_at` null. The site calls this "Setting up", not "Paused". Investigate the council, then activate them.
 - Each waiting sign-up opens or comments on one `council-request` issue per council (`lib/github/reportPendingCouncil.ts`). The repo is public, so issues hold only the council and user ID.
 - The site must say plainly that texts start once the council is working. Do not promise instant setup.
-- Sign-up codes are limited to 3 an hour per phone, and 100 an hour and 300 a day in total (`app/serverActions/smsOtp.ts`). Each code is a paid text and there is no bot check, so keep a daily limit. Reaching a total limit posts a Discord alert.
+- Sign-up codes are limited to 3 an hour per phone, and 100 an hour and 300 a day in total (`lib/auth/otpLimits.ts`). Each code is a paid text, so keep a daily limit. Reaching a total limit posts a Discord alert, and `/admin` shows the counts.
+- Vercel BotID (Basic, free, no keys) runs before a code is sent (`lib/auth/isLikelyBot.ts`). `lib/auth/botCheckPaths.ts` must list every page the sign-up form is on, or every real visitor there is blocked (a test checks this). `curl` and localhost cannot prove it works: test in a real browser on a Vercel deployment.
 - Sign-up does not ask for an email address. Old values were deleted in Dec 2026; leave `email_address` empty.
 
 ## Council pages and sharing

@@ -12,12 +12,19 @@ import {
 import { postToAlertsChannel } from "@/functions/discord/postToAlertsChannel";
 import { postToDiscordSignUpChannel } from "@/functions/discord/postToDiscordSignUpChannel";
 import { sendSms } from "@/functions/sendSms";
+import { isLikelyBot } from "@/lib/auth/isLikelyBot";
 import {
   generateOtpCode,
   hashOtpCode,
   hashPhoneForOtp,
   verifyOtpHash,
 } from "@/lib/auth/otp";
+import {
+  countRecentOtps,
+  MAX_GLOBAL_OTPS_PER_DAY,
+  MAX_GLOBAL_OTPS_PER_HOUR,
+  MAX_OTPS_PER_PHONE_PER_HOUR,
+} from "@/lib/auth/otpLimits";
 import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
 import { getAuthEnv } from "@/lib/env";
 import { reportPendingCouncil } from "@/lib/github/reportPendingCouncil";
@@ -34,11 +41,6 @@ import {
   type VerifyOtpInput,
 } from "@/lib/validation/signUpSchema";
 
-const MAX_OTPS_PER_PHONE_PER_HOUR = 3;
-// Every code is a paid text. The hourly limit leaves room for a busy spell; the
-// daily one caps what abuse could cost, since sign-up has no bot check.
-const MAX_GLOBAL_OTPS_PER_HOUR = 100;
-const MAX_GLOBAL_OTPS_PER_DAY = 300;
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -54,6 +56,14 @@ export async function requestSignupOtp({
     }
   | { ok: false; error: string }
 > {
+  if (await isLikelyBot()) {
+    return {
+      ok: false,
+      error:
+        "We couldn't check that you're a real person. Refresh the page, turn off any ad blocker for binday.org and try again, or email help@binday.org.",
+    };
+  }
+
   const normalizedPhone = tryNormalizeUkPhone(phone);
   if (!normalizedPhone) {
     return {
@@ -86,17 +96,8 @@ export async function requestSignupOtp({
       };
     }
 
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const [hourRow] = await db
-      .select({ value: count() })
-      .from(smsVerificationsTable)
-      .where(gte(smsVerificationsTable.createdAt, oneHourAgo));
-    const [dayRow] = await db
-      .select({ value: count() })
-      .from(smsVerificationsTable)
-      .where(gte(smsVerificationsTable.createdAt, oneDayAgo));
-    const sentThisHour = hourRow?.value ?? 0;
-    const sentToday = dayRow?.value ?? 0;
+    const { lastHour: sentThisHour, lastDay: sentToday } =
+      await countRecentOtps();
 
     if (sentToday >= MAX_GLOBAL_OTPS_PER_DAY) {
       return {

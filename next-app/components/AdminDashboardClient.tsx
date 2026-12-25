@@ -92,7 +92,15 @@ export interface AdminUpcomingCollectionRow {
   fetchedAt: string;
 }
 
+export interface AdminSignUpCodes {
+  lastHour: number;
+  lastDay: number;
+  maxPerHour: number;
+  maxPerDay: number;
+}
+
 export function AdminDashboardClient({
+  signUpCodes,
   users,
   rules,
   overrides,
@@ -101,6 +109,7 @@ export function AdminDashboardClient({
   notifications,
   upcomingCollections,
 }: {
+  signUpCodes: AdminSignUpCodes;
   users: AdminUserRow[];
   rules: AdminRecurrenceRow[];
   overrides: AdminHolidayRow[];
@@ -160,7 +169,22 @@ export function AdminDashboardClient({
         </form>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <Card className="col-span-2 md:col-span-1">
+          <CardHeader>
+            <CardDescription>Sign-up Codes (24 hours)</CardDescription>
+            <CardTitle className="text-2xl tabular-nums">
+              {signUpCodes.lastDay}
+              <span className="text-base font-normal text-muted-foreground">
+                {" "}
+                of {signUpCodes.maxPerDay}
+              </span>
+            </CardTitle>
+            <CardDescription className="tabular-nums">
+              Last hour: {signUpCodes.lastHour} of {signUpCodes.maxPerHour}
+            </CardDescription>
+          </CardHeader>
+        </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total Users</CardDescription>

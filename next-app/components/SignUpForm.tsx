@@ -151,6 +151,9 @@ export function SignUpForm({
       } else {
         setLookup(null);
       }
+    } catch {
+      // The council is looked up again on the server, so sign-up can carry on.
+      setLookup(null);
     } finally {
       setLookupLoading(false);
     }
@@ -164,7 +167,11 @@ export function SignUpForm({
       await handlePostcodeCheck(values.postcode);
     }
 
-    const res = await requestSignupOtp({ phone: values.phone });
+    const res = await requestSignupOtp({ phone: values.phone }).catch(() => ({
+      ok: false as const,
+      error:
+        "Something blocked your sign-up. Refresh the page, turn off any ad blocker for binday.org and try again, or email help@binday.org.",
+    }));
     if (!res.ok) {
       setServerError(res.error);
       return;
