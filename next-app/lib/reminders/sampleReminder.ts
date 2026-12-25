@@ -10,5 +10,5 @@ export const SAMPLE_LINK = `binday.org/r/${SAMPLE_TOKEN}`;
  * the browser bundle. A test keeps the wording identical to the real text.
  */
 export function sampleReminderBody(dateStr: string): string {
-  return `Bin Day: Tomorrow (${formatUkShortDate(dateStr)}) - ${SAMPLE_BINS.join(" & ")}. Wrong or stop? `;
+  return `Bin Day: Tomorrow (${formatUkShortDate(dateStr)}) - ${SAMPLE_BINS.join(" & ")}. Wrong day or want to stop? `;
 }

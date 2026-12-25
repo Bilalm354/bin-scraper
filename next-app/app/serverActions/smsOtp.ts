@@ -162,7 +162,6 @@ export async function verifySignupOtpAndCreateUser(
   try {
     const {
       name,
-      email,
       phone,
       houseNumber,
       postcode,
@@ -293,7 +292,6 @@ export async function verifySignupOtpAndCreateUser(
 
     const { id: userId } = await insertUser({
       fullName: name,
-      emailAddress: email,
       phone: normalizedPhone,
       houseNumber: normalizedHouse,
       postcode: normalizedPostcode,

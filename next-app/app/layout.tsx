@@ -20,7 +20,7 @@ const dmMono = DM_Mono({
 
 const title = "Bin Day | binday.org";
 const description =
-  "A text the night before bin day, no app needed. Free for UK homes.";
+  "A text the night before bin day, no app needed. Free, and every UK home can sign up.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.binday.org"),

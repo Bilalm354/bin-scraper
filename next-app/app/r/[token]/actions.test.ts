@@ -81,12 +81,35 @@ describe("reminder portal service", () => {
       councilName: "Boston",
       councilSlug: "boston",
       isSubscribed: true,
+      isSettingUp: false,
       reportedDate: "2026-12-14",
       upcoming: [
         { collectionDate: "2026-12-14", binTypes: ["Blue Recycling Bin"] },
       ],
     });
     expect(await loadPortalView("missing-tok", store)).toBeNull();
+  });
+
+  it("shows people waiting for their council as setting up, not paused", async () => {
+    const store = makeMockStore();
+    const load = (unsubscribedAt: Date | null) => {
+      const ctx = makeContext();
+      ctx.user.isActive = false;
+      ctx.user.unsubscribedAt = unsubscribedAt;
+      return loadPortalView("valid-tok", {
+        ...store,
+        resolveByToken: async () => ctx,
+      });
+    };
+
+    expect(await load(null)).toMatchObject({
+      isSubscribed: false,
+      isSettingUp: true,
+    });
+    expect(await load(new Date())).toMatchObject({
+      isSubscribed: false,
+      isSettingUp: false,
+    });
   });
 
   it("submits inaccurate reminder feedback, creates zero-PII GitHub issue, and alerts Discord", async () => {

@@ -54,7 +54,7 @@ export function formatReminderSms({
   const effectiveBins = cleanBins.length > 0 ? cleanBins : ["Bin collection"];
 
   const prefix = `Bin Day: Tomorrow (${shortDate}) - `;
-  const suffix = `. Wrong or stop? ${link}`;
+  const suffix = `. Wrong day or want to stop? ${link}`;
 
   const candidateFull = `${prefix}${formatBinList(effectiveBins)}${suffix}`;
   const fullInfo = calculateSmsSegments(candidateFull);

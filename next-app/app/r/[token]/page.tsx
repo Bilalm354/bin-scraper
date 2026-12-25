@@ -81,7 +81,11 @@ export default async function ReminderPortalPage({
             }`}
             aria-hidden="true"
           />
-          {view.isSubscribed ? "Active" : "Paused"}
+          {view.isSettingUp
+            ? "Setting up"
+            : view.isSubscribed
+              ? "Active"
+              : "Paused"}
         </span>
       </header>
 
@@ -163,7 +167,9 @@ export default async function ReminderPortalPage({
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No upcoming collections cached yet for your address.
+              {view.isSettingUp
+                ? "You're signed up. We're working on getting bin dates for your address, and your texts will start automatically once we have them."
+                : "We don't have your next bin dates yet. They'll show here as soon as we do."}
             </p>
           )}
         </CardContent>
@@ -172,6 +178,7 @@ export default async function ReminderPortalPage({
       <ReminderPortalClient
         token={token}
         initialSubscribed={view.isSubscribed}
+        isSettingUp={view.isSettingUp}
         reportedDate={view.reportedDate}
       />
     </main>

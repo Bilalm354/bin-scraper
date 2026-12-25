@@ -207,6 +207,8 @@ export interface PortalViewData {
   councilName: string;
   councilSlug: string;
   isSubscribed: boolean;
+  /** Signed up, but we cannot text them until their council is set up. */
+  isSettingUp: boolean;
   reportedDate: string | null;
   upcoming: Array<{ collectionDate: string; binTypes: string[] }>;
 }
@@ -245,6 +247,7 @@ export async function loadPortalView(
     councilName,
     councilSlug,
     isSubscribed: Boolean(user.isActive) && !user.unsubscribedAt,
+    isSettingUp: !user.isActive && !user.unsubscribedAt,
     reportedDate: notificationLog?.collectionDate ?? null,
     upcoming,
   };

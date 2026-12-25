@@ -43,6 +43,15 @@ These come from `docs/SPEC.md` section 1. Do not weaken them.
 2. **No PII outside the database.** Application logs, Discord messages, and GitHub issues may contain only user IDs, council slugs, postcode outcodes, and masked numbers. Never log names, full phone numbers, emails, house numbers, or full postcodes.
 3. **Row Level Security stays on.** Every public table has RLS enabled, and `anon` and `authenticated` have no privileges. All access goes through the server.
 
+## Who can sign up
+
+Everyone in the UK. Never block or discourage a sign-up because of its council.
+
+- If we can get the dates, the user is activated at sign-up.
+- If not (unknown council, or a UPRN or calendar dates are missing), they are saved with `is_active = false` and `unsubscribed_at` null. The site calls this "Setting up", not "Paused". Investigate the council, then activate them.
+- The site must say plainly that texts start once the council is working. Do not promise instant setup.
+- Sign-up does not ask for an email address. `email_address` only holds values from older sign-ups.
+
 ## Schedule sync
 
 - `scripts/syncSchedules.ts` fetches collections per address, validates them with `lib/schedules/validateSchedule.ts`, and writes `upcoming_collections`, `sync_runs`, and the legacy user fields.

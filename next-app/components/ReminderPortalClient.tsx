@@ -28,10 +28,12 @@ const CATEGORY_OPTIONS: Array<{ value: CategoryValue; label: string }> = [
 export function ReminderPortalClient({
   token,
   initialSubscribed,
+  isSettingUp,
   reportedDate,
 }: {
   token: string;
   initialSubscribed: boolean;
+  isSettingUp: boolean;
   reportedDate: string | null;
 }) {
   const [selectedCategory, setSelectedCategory] =
@@ -112,69 +114,71 @@ export function ReminderPortalClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader className="px-5 pt-5 pb-3 sm:px-6">
-          <CardTitle className="text-lg font-bold tracking-tight">
-            Report an Inaccurate Reminder
-          </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">
-            {reportedDate
-              ? `Flagging collection scheduled for ${reportedDate}.`
-              : "Let us know if your council schedule or bin type looks off."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-5 pb-5 sm:px-6">
-          <form onSubmit={handleReportSubmit} className="space-y-3.5">
-            <div className="flex flex-wrap gap-2">
-              {CATEGORY_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setSelectedCategory(opt.value)}
-                  className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
-                    selectedCategory === opt.value
-                      ? "border-blue-500 bg-blue-500/15 font-semibold text-blue-200"
-                      : "border-border/70 bg-muted/60 font-medium text-foreground/85 hover:bg-secondary"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+      {!isSettingUp ? (
+        <Card>
+          <CardHeader className="px-5 pt-5 pb-3 sm:px-6">
+            <CardTitle className="text-lg font-bold tracking-tight">
+              Report an Inaccurate Reminder
+            </CardTitle>
+            <CardDescription className="text-xs sm:text-sm">
+              {reportedDate
+                ? `Flagging collection scheduled for ${reportedDate}.`
+                : "Let us know if your council schedule or bin type looks off."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-5 pb-5 sm:px-6">
+            <form onSubmit={handleReportSubmit} className="space-y-3.5">
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSelectedCategory(opt.value)}
+                    className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                      selectedCategory === opt.value
+                        ? "border-blue-500 bg-blue-500/15 font-semibold text-blue-200"
+                        : "border-border/70 bg-muted/60 font-medium text-foreground/85 hover:bg-secondary"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="report-note" className="text-xs font-medium">
-                Optional note (e.g. expected bin)
-              </Label>
-              <textarea
-                id="report-note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={500}
-                rows={3}
-                placeholder="e.g. Council moved Friday collection to Monday due to bank holiday"
-                className="w-full rounded-xl border border-input bg-background/80 px-3 py-2.5 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 dark:bg-[#070D19]"
-              />
-            </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="report-note" className="text-xs font-medium">
+                  Optional note (e.g. expected bin)
+                </Label>
+                <textarea
+                  id="report-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="e.g. Council moved Friday collection to Monday due to bank holiday"
+                  className="w-full rounded-xl border border-input bg-background/80 px-3 py-2.5 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 dark:bg-[#070D19]"
+                />
+              </div>
 
-            {feedbackError ? (
-              <p className="text-sm text-destructive">{feedbackError}</p>
-            ) : null}
-            {feedbackStatus ? (
-              <p className="text-sm text-emerald-400">{feedbackStatus}</p>
-            ) : null}
+              {feedbackError ? (
+                <p className="text-sm text-destructive">{feedbackError}</p>
+              ) : null}
+              {feedbackStatus ? (
+                <p className="text-sm text-emerald-400">{feedbackStatus}</p>
+              ) : null}
 
-            <Button
-              type="submit"
-              variant="secondary"
-              disabled={isPending}
-              className="h-10 w-full rounded-xl border border-border/80 font-semibold"
-            >
-              {isPending ? "Submitting..." : "Report Issue"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={isPending}
+                className="h-10 w-full rounded-xl border border-border/80 font-semibold"
+              >
+                {isPending ? "Submitting..." : "Report Issue"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader className="px-5 pt-5 pb-3 sm:px-6">
@@ -182,7 +186,9 @@ export function ReminderPortalClient({
             Subscription &amp; Privacy
           </CardTitle>
           <CardDescription className="text-xs sm:text-sm">
-            Pause weekly texts anytime, or permanently erase your personal data.
+            {isSettingUp
+              ? "You won't get reminders until your council is set up. You can erase your personal data anytime."
+              : "Pause weekly texts anytime, or permanently erase your personal data."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3.5 px-5 pb-5 sm:px-6">
@@ -190,15 +196,17 @@ export function ReminderPortalClient({
             <p className="text-sm text-emerald-400">{subMessage}</p>
           ) : null}
 
-          <Button
-            type="button"
-            variant={isSubscribed ? "secondary" : "default"}
-            onClick={handleToggleSubscription}
-            disabled={isPending}
-            className="h-10 w-full rounded-xl border border-border/80 font-semibold"
-          >
-            {isSubscribed ? "Pause SMS Reminders" : "Resume SMS Reminders"}
-          </Button>
+          {!isSettingUp ? (
+            <Button
+              type="button"
+              variant={isSubscribed ? "secondary" : "default"}
+              onClick={handleToggleSubscription}
+              disabled={isPending}
+              className="h-10 w-full rounded-xl border border-border/80 font-semibold"
+            >
+              {isSubscribed ? "Pause SMS Reminders" : "Resume SMS Reminders"}
+            </Button>
+          ) : null}
 
           <div className="border-t border-border/60 pt-3.5">
             {!confirmDelete ? (

@@ -13,7 +13,7 @@ describe("formatReminderSms", () => {
     expect(res.segments).toBe(1);
     expect(res.length).toBeLessThanOrEqual(160);
     expect(res.message).toBe(
-      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong or stop? binday.org/r/x7k2m9ab"
+      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong day or want to stop? binday.org/r/x7k2m9ab"
     );
   });
 
