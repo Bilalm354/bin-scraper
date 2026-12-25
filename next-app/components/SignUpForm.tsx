@@ -13,6 +13,7 @@ import {
   requestSignupOtp,
   verifySignupOtpAndCreateUser,
 } from "@/app/serverActions/smsOtp";
+import { SampleText } from "@/components/SampleText";
 import { WheelieBinIcon } from "@/components/WheelieBinIcon";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,7 +83,14 @@ function StepIndicator({ step }: { step: "details" | "otp" }) {
   );
 }
 
-export function SignUpForm({ councilCount = 0 }: { councilCount?: number }) {
+export function SignUpForm({
+  councilCount = 0,
+  sampleDate,
+}: {
+  councilCount?: number;
+  /** Date (YYYY-MM-DD) shown in the example text until the browser updates it. */
+  sampleDate: string;
+}) {
   const councilLine = councilCountLine(councilCount);
   const [step, setStep] = useState<"details" | "otp" | "done">("details");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -348,39 +356,7 @@ export function SignUpForm({ councilCount = 0 }: { councilCount?: number }) {
       </CardHeader>
 
       <CardContent className="px-5 pb-4 sm:px-7">
-        <div className="mb-4 rounded-xl border border-border/70 bg-muted/60 px-3.5 py-3">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-400">
-              Bin Day SMS
-            </span>
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              Yesterday, 18:00
-            </span>
-          </div>
-          <p className="text-[12.5px] leading-relaxed text-foreground/90">
-            Bin Day: Tomorrow (Tue 17 Dec) - Green Refuse Bin &amp; Food Waste
-            Caddy. Wrong or stop?{" "}
-            <span className="font-mono text-[11.5px] text-blue-400">
-              binday.org/r/demo9k
-            </span>
-          </p>
-          <div className="mt-2.5 flex items-center gap-3 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                aria-hidden="true"
-              />
-              Green Refuse
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-amber-500"
-                aria-hidden="true"
-              />
-              Food Caddy
-            </span>
-          </div>
-        </div>
+        <SampleText initialDate={sampleDate} />
 
         <StepIndicator step="details" />
 

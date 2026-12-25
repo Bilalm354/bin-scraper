@@ -18,9 +18,22 @@ const dmMono = DM_Mono({
   display: "swap",
 });
 
+const title = "Bin Day | binday.org";
+const description =
+  "A text the night before bin day, no app needed. Free for UK homes.";
+
 export const metadata: Metadata = {
-  title: "Bin Day",
-  description: "A text the night before bin day, no app needed. Free for UK homes.",
+  metadataBase: new URL("https://www.binday.org"),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    siteName: "binday.org",
+    locale: "en_GB",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title, description },
   icons: {
     icon: "/favicon.ico",
   },
