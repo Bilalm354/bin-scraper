@@ -1,17 +1,38 @@
 import {
+  BLOCKED_ADDRESS_ADAPTER_SLUGS,
   FREE_ADDRESS_ADAPTER_SLUGS,
   hasFreeCouncilAddressAdapter,
+  isBlockedCouncilAddressAdapter,
   lookupCouncilAddresses,
 } from "./councilAddressAdapters";
 
 describe("councilAddressAdapters", () => {
-  it("recognizes all 8 supported free council slugs", () => {
-    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(8);
+  it("recognizes all 6 supported free council slugs", () => {
+    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(6);
     for (const slug of FREE_ADDRESS_ADAPTER_SLUGS) {
       expect(hasFreeCouncilAddressAdapter(slug)).toBe(true);
+      expect(isBlockedCouncilAddressAdapter(slug)).toBe(false);
     }
     expect(hasFreeCouncilAddressAdapter("boston")).toBe(false);
     expect(hasFreeCouncilAddressAdapter(null)).toBe(false);
+    expect(isBlockedCouncilAddressAdapter("boston")).toBe(false);
+    expect(isBlockedCouncilAddressAdapter(null)).toBe(false);
+  });
+
+  it("marks rochdale and west-suffolk as blocked and skips fetching", async () => {
+    expect(BLOCKED_ADDRESS_ADAPTER_SLUGS).toEqual(["rochdale", "west-suffolk"]);
+    const mockFetch = jest.fn();
+    for (const slug of BLOCKED_ADDRESS_ADAPTER_SLUGS) {
+      expect(hasFreeCouncilAddressAdapter(slug)).toBe(false);
+      expect(isBlockedCouncilAddressAdapter(slug)).toBe(true);
+      const res = await lookupCouncilAddresses(
+        slug,
+        slug === "west-suffolk" ? "IP33 3YU" : "OL16 1XU",
+        mockFetch as unknown as typeof fetch
+      );
+      expect(res).toEqual([]);
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("returns [] cleanly without fetching for unsupported councils", async () => {
@@ -261,87 +282,6 @@ describe("councilAddressAdapters", () => {
         street: "Oxford Crescent",
         city: "Didcot",
         postcode: "OX11 7AY",
-      },
-    ]);
-  });
-
-  it("west-suffolk performs 2-step AchieveService session auth + XML Row parse", async () => {
-    const mockFetch = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        headers: new Headers({ "set-cookie": "PHPSESSID=abc123; path=/" }),
-        json: async () => ({ "auth-session": "sid-ws-1" }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          status: "done",
-          data: `<Responses><RequestResponse><DatabaseResponse><Rows><Row id="0"><result column="display" IsNull="false">West Suffolk House Western Way, Bury St Edmunds</result><result column="house" IsNull="false">West Suffolk House</result><result column="flat" IsNull="false"></result><result column="street" IsNull="false">Western Way</result><result column="town" IsNull="false">Bury St Edmunds</result><result column="postcode" IsNull="false">IP33 3YU</result><result column="uprn" IsNull="false">10023128504</result></Row></Rows></DatabaseResponse></RequestResponse></Responses>`,
-        }),
-      });
-
-    const res = await lookupCouncilAddresses(
-      "west-suffolk",
-      "IP33 3YU",
-      mockFetch as unknown as typeof fetch
-    );
-
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-    const [runUrl, runInit] = mockFetch.mock.calls[1] as [string, RequestInit];
-    expect(runUrl).toContain("id=5e74ddff597c3");
-    expect(runUrl).toContain("sid=sid-ws-1");
-    expect((runInit.headers as Record<string, string>).Cookie).toBe(
-      "PHPSESSID=abc123"
-    );
-
-    expect(res).toEqual([
-      {
-        uprn: "10023128504",
-        address: "West Suffolk House Western Way, Bury St Edmunds",
-        houseNumber: "West Suffolk House",
-        street: "Western Way",
-        city: "Bury St Edmunds",
-        postcode: "IP33 3YU",
-      },
-    ]);
-  });
-
-  it("rochdale performs 2-step AchieveService lookup with flat+house combination", async () => {
-    const mockFetch = jest
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        headers: new Headers({ "set-cookie": "AWSALB=xyz; Path=/" }),
-        json: async () => ({ "auth-session": "sid-rc-1" }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          status: "done",
-          data: `<Rows><Row id="0"><result column="display">Flat 2, 14 Smith Street, Rochdale, OL16 1XU</result><result column="flat">Flat 2</result><result column="house">14</result><result column="street">Smith Street</result><result column="town">Rochdale</result><result column="postcode">OL16 1XU</result><result column="uprn">10096505453</result></Row></Rows>`,
-        }),
-      });
-
-    const res = await lookupCouncilAddresses(
-      "rochdale",
-      "OL16 1XU",
-      mockFetch as unknown as typeof fetch
-    );
-
-    expect(mockFetch.mock.calls[1][0]).toContain("id=689de2aea6584");
-    expect(res).toEqual([
-      {
-        uprn: "10096505453",
-        address: "Flat 2, 14 Smith Street, Rochdale, OL16 1XU",
-        houseNumber: "Flat 2, 14",
-        street: "Smith Street",
-        city: "Rochdale",
-        postcode: "OL16 1XU",
       },
     ]);
   });
