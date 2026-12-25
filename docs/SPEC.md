@@ -31,9 +31,10 @@
 - **Rochdale Deterministic Schedule (`4` active `recurrence_rules` across `1` address + `2` verified `holiday_overrides`):**
   - Switched from `ukbcd` to `recurrence` (Dec 2026) after AchieveService began returning CloudFront `403` from both GitHub Actions and Vercel `lhr1`. Derived from 6 consecutive verified Tuesday collections (`2026-12-15` through `2027-01-19`): `Food and Garden` (`7`d, anchor `2026-12-15`), `Glass and Bottles` (`21`d, anchor `2026-12-15`), `General Waste` (`21`d, anchor `2026-12-22`), and `Paper and Cardboard` (`21`d, anchor `2026-12-29`).
   - Verified Christmas 2026 / New Year 2027 `holiday_overrides` per `rochdale.gov.uk`: Fri `2026-12-25` → Mon `2026-12-28`; Fri `2027-01-01` → Mon `2027-01-04` (Tuesday collections unchanged).
-- **100% Free Stack Choice & Address/UPRN Lookup (`8` free council adapters + fallback):**
+- **100% Free Stack Choice & Address/UPRN Lookup (`6` working free council adapters + fallback):**
   - **OS Places API** remains excluded from OS Data Hub's free tier, so `OS_PLACES_API_KEY` stays unset.
-  - Built-in free, non-CAPTCHA council postcode adapters cover `8` councils: `city-of-bristol`, `leicester`, `north-lincolnshire`, `north-northamptonshire`, `pembrokeshire`, `rochdale`, `south-oxfordshire`, and `west-suffolk`. Councils requiring manual UPRN entry without a free adapter display a clickable `findmyaddress.co.uk` lookup link in `SignUpForm`.
+  - Built-in free, non-CAPTCHA council postcode adapters cover `6` councils: `city-of-bristol`, `leicester`, `north-lincolnshire`, `north-northamptonshire`, `pembrokeshire`, and `south-oxfordshire`.
+  - The `rochdale` and `west-suffolk` AchieveService adapters are disabled (`BLOCKED_ADDRESS_ADAPTER_SLUGS`) because their `achieveservice.com` portals return CloudFront `403` from cloud IPs (`lhr1` and GitHub Actions). Sign-up falls back to manual `findmyaddress.co.uk` UPRN guidance for `west-suffolk` and manual calendar setup for `rochdale`, just like other councils requiring manual UPRN entry.
 
 ## 3. Environment & Secrets Matrix
 

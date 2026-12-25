@@ -145,6 +145,15 @@ export function SignUpForm({
         form.setValue("postcode", res.normalizedPostcode, {
           shouldValidate: true,
         });
+        if (res.councilSlug === "rochdale") {
+          setRecurrenceBinType((prev) =>
+            prev === "" || prev === "Green Refuse Bin" ? "General Waste" : prev
+          );
+        } else if (res.councilSlug === "boston") {
+          setRecurrenceBinType((prev) =>
+            prev === "" || prev === "General Waste" ? "Green Refuse Bin" : prev
+          );
+        }
       } else {
         setLookup(null);
       }
@@ -585,8 +594,9 @@ export function SignUpForm({
                       </p>
                     ) : lookup.addresses.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
-                        No automatic address list for {lookup.councilName} yet -
-                        look up your UPRN for free on{" "}
+                        {lookup.addressLookupBlocked
+                          ? `${lookup.councilName} blocks automatic address lookups. Type your house number above, and look up your UPRN for free on `
+                          : `No automatic address list for ${lookup.councilName} yet. Look up your UPRN for free on `}
                         <a
                           href="https://www.findmyaddress.co.uk/search"
                           target="_blank"
@@ -595,8 +605,8 @@ export function SignUpForm({
                         >
                           findmyaddress.co.uk
                         </a>{" "}
-                        to activate instantly, or leave blank and we&apos;ll set it up
-                        for you.
+                        so we can check your dates straight away, or leave it
+                        blank and we&apos;ll set it up for you.
                       </p>
                     ) : null}
                     <FormMessage />
@@ -611,9 +621,10 @@ export function SignUpForm({
                   Optional: Set Your Next Collection Date ({lookup.councilName})
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {lookup.councilName} blocks automated lookups, so we run your
-                  reminders on a verified calendar cycle with UK bank holiday
-                  monitoring.
+                  {lookup.councilName} blocks automated lookups, so enter your
+                  address above and add a next bin date below (or leave it blank
+                  and we&apos;ll set your calendar up for you). Reminders run on
+                  a verified cycle with UK bank holiday checks.
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1">
@@ -624,7 +635,11 @@ export function SignUpForm({
                       id="rec-bin"
                       value={recurrenceBinType}
                       onChange={(e) => setRecurrenceBinType(e.target.value)}
-                      placeholder="Green Refuse Bin"
+                      placeholder={
+                        lookup.councilSlug === "rochdale"
+                          ? "General Waste"
+                          : "Green Refuse Bin"
+                      }
                     />
                   </div>
                   <div className="space-y-1">
@@ -652,6 +667,7 @@ export function SignUpForm({
                     >
                       <option value={7}>Weekly (7d)</option>
                       <option value={14}>Fortnightly (14d)</option>
+                      <option value={21}>Every 3 weeks (21d)</option>
                     </select>
                   </div>
                 </div>

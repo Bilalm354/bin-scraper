@@ -15,15 +15,27 @@ export const FREE_ADDRESS_ADAPTER_SLUGS = [
   "north-lincolnshire",
   "north-northamptonshire",
   "pembrokeshire",
-  "rochdale",
   "south-oxfordshire",
-  "west-suffolk",
 ] as const;
 
 export type FreeAddressAdapterSlug =
   (typeof FREE_ADDRESS_ADAPTER_SLUGS)[number];
 
+/**
+ * Councils whose achieveservice.com address lookup portals return CloudFront
+ * 403 from Vercel (lhr1) and GitHub Actions IPs, so sign-up skips calling them
+ * and falls back to manual address/UPRN or calendar entry.
+ */
+export const BLOCKED_ADDRESS_ADAPTER_SLUGS = [
+  "rochdale",
+  "west-suffolk",
+] as const;
+
+export type BlockedAddressAdapterSlug =
+  (typeof BLOCKED_ADDRESS_ADAPTER_SLUGS)[number];
+
 const SUPPORTED_SET = new Set<string>(FREE_ADDRESS_ADAPTER_SLUGS);
+const BLOCKED_SET = new Set<string>(BLOCKED_ADDRESS_ADAPTER_SLUGS);
 
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
@@ -36,6 +48,13 @@ export function hasFreeCouncilAddressAdapter(
 ): councilSlug is FreeAddressAdapterSlug {
   if (!councilSlug) return false;
   return SUPPORTED_SET.has(councilSlug.trim().toLowerCase());
+}
+
+export function isBlockedCouncilAddressAdapter(
+  councilSlug: string | null | undefined
+): councilSlug is BlockedAddressAdapterSlug {
+  if (!councilSlug) return false;
+  return BLOCKED_SET.has(councilSlug.trim().toLowerCase());
 }
 
 function getTimeoutSignal(): AbortSignal | undefined {
@@ -111,26 +130,6 @@ function dedupeAndSortCandidates(
   );
 
   return unique;
-}
-
-function extractSetCookies(headers: Headers | undefined): string {
-  if (!headers) return "";
-  const maybeGetSetCookie = (
-    headers as Headers & { getSetCookie?: () => string[] }
-  ).getSetCookie;
-  if (typeof maybeGetSetCookie === "function") {
-    const list = maybeGetSetCookie.call(headers);
-    if (Array.isArray(list) && list.length > 0) {
-      return list.map((c) => c.split(";")[0]?.trim()).filter(Boolean).join("; ");
-    }
-  }
-  const single = headers.get?.("set-cookie");
-  if (!single) return "";
-  return single
-    .split(/,(?=\s*[^;=,\s]+=[^;,]+)/)
-    .map((c) => c.split(";")[0]?.trim())
-    .filter(Boolean)
-    .join("; ");
 }
 
 interface BristolLlpgItem {
@@ -534,144 +533,6 @@ async function fetchSouthOxfordshireAddresses(
   return dedupeAndSortCandidates(candidates);
 }
 
-function parseAchieveXmlRows(xml: string): Array<Record<string, string>> {
-  const rows: Array<Record<string, string>> = [];
-  const rowRegex = /<Row\b[^>]*>([\s\S]*?)<\/Row>/gi;
-  let rowMatch: RegExpExecArray | null;
-
-  while ((rowMatch = rowRegex.exec(xml)) !== null) {
-    const cols: Record<string, string> = {};
-    const cellRegex = /<result\s+column="([^"]+)"[^>]*>([\s\S]*?)<\/result>/gi;
-    let cellMatch: RegExpExecArray | null;
-    while ((cellMatch = cellRegex.exec(rowMatch[1])) !== null) {
-      cols[cellMatch[1]] = decodeHtmlEntities(cellMatch[2]).trim();
-    }
-    if (Object.keys(cols).length > 0) {
-      rows.push(cols);
-    }
-  }
-
-  return rows;
-}
-
-async function fetchAchieveServiceAddresses({
-  host,
-  serviceUri,
-  lookupId,
-  formValues,
-  normalizedPostcode,
-  fetchImpl,
-}: {
-  host: string;
-  serviceUri: string;
-  lookupId: string;
-  formValues: Record<string, unknown>;
-  normalizedPostcode: string;
-  fetchImpl: typeof fetch;
-}): Promise<CouncilAddressCandidate[]> {
-  const authUrl = `https://${host}/authapi/isauthenticated?uri=${encodeURIComponent(
-    serviceUri
-  )}&hostname=${host}&withCredentials=true`;
-
-  const authRes = await fetchImpl(authUrl, {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": BROWSER_USER_AGENT,
-    },
-    signal: getTimeoutSignal(),
-  });
-
-  if (!authRes.ok) {
-    throw new Error(`AchieveService auth failed with HTTP ${authRes.status}`);
-  }
-
-  const cookieHeader = extractSetCookies(authRes.headers);
-  const authJson = (await authRes.json()) as { "auth-session"?: string };
-  const sid = authJson["auth-session"]?.trim();
-  if (!sid) {
-    throw new Error("AchieveService auth response missing auth-session");
-  }
-
-  const runUrl = `https://${host}/apibroker/runLookup?id=${encodeURIComponent(
-    lookupId
-  )}&repeat_against=&noRetry=true&getOnlyTokens=undefined&log_id=&app_name=AF-Renderer::Self&_=${Date.now()}&sid=${encodeURIComponent(
-    sid
-  )}`;
-
-  const runHeaders: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-    "User-Agent": BROWSER_USER_AGENT,
-    "X-Requested-With": "XMLHttpRequest",
-    Referer: `https://${host}/fillform/?iframe_id=fillform-frame-1&db_id=`,
-  };
-  if (cookieHeader) {
-    runHeaders.Cookie = cookieHeader;
-  }
-
-  const runRes = await fetchImpl(runUrl, {
-    method: "POST",
-    headers: runHeaders,
-    body: JSON.stringify({ formValues }),
-    signal: getTimeoutSignal(),
-  });
-
-  if (!runRes.ok) {
-    throw new Error(`AchieveService lookup failed with HTTP ${runRes.status}`);
-  }
-
-  const runJson = (await runRes.json()) as {
-    data?: string;
-    integration?: {
-      transformed?: {
-        rows_data?: Record<string, Record<string, unknown>> | null;
-      };
-    };
-  };
-
-  let rows: Array<Record<string, string>> = [];
-  if (typeof runJson.data === "string" && runJson.data.includes("<Row")) {
-    rows = parseAchieveXmlRows(runJson.data);
-  } else if (
-    runJson.integration?.transformed?.rows_data &&
-    typeof runJson.integration.transformed.rows_data === "object"
-  ) {
-    rows = Object.values(runJson.integration.transformed.rows_data).map(
-      (entry) => {
-        const mapped: Record<string, string> = {};
-        for (const [k, v] of Object.entries(entry)) {
-          mapped[k] = v === null || v === undefined ? "" : String(v).trim();
-        }
-        return mapped;
-      }
-    );
-  }
-
-  const candidates: CouncilAddressCandidate[] = [];
-  for (const cols of rows) {
-    const uprn = collapseSpaces(cols.uprn || cols.name);
-    const address = collapseSpaces(cols.display);
-    if (!uprn || !address) continue;
-
-    const houseNumber =
-      [cols.flat, cols.house]
-        .map((v) => collapseSpaces(v))
-        .filter(Boolean)
-        .join(", ") || collapseSpaces(cols.flatHouse);
-
-    candidates.push({
-      uprn,
-      address,
-      houseNumber,
-      street: collapseSpaces(cols.street),
-      city: collapseSpaces(cols.town),
-      postcode: collapseSpaces(cols.postcode) || normalizedPostcode,
-    });
-  }
-
-  return dedupeAndSortCandidates(candidates);
-}
-
 interface BiffaLeicesterUprnItem {
   UPRNID?: string | number | null;
   UPRNAddress?: string | null;
@@ -758,33 +619,5 @@ export async function lookupCouncilAddresses(
       return fetchPembrokeshireAddresses(normalizedPostcode, fetchImpl);
     case "south-oxfordshire":
       return fetchSouthOxfordshireAddresses(normalizedPostcode, fetchImpl);
-    case "west-suffolk":
-      return fetchAchieveServiceAddresses({
-        host: "westsuffolk-self.achieveservice.com",
-        serviceUri: "https://westsuffolk-self.achieveservice.com/",
-        lookupId: "5e74ddff597c3",
-        formValues: {
-          "Section 1": {
-            postcode: { value: normalizedPostcode },
-            postcode_search: { value: normalizedPostcode },
-          },
-        },
-        normalizedPostcode,
-        fetchImpl,
-      });
-    case "rochdale":
-      return fetchAchieveServiceAddresses({
-        host: "rochdale-self.achieveservice.com",
-        serviceUri:
-          "https://rochdale-self.achieveservice.com/service/Bins___view_your_waste_collection_calendar",
-        lookupId: "689de2aea6584",
-        formValues: {
-          "Location details": {
-            postcode_search: { value: normalizedPostcode },
-          },
-        },
-        normalizedPostcode,
-        fetchImpl,
-      });
   }
 }

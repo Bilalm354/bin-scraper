@@ -2,6 +2,7 @@
 
 import {
   hasFreeCouncilAddressAdapter,
+  isBlockedCouncilAddressAdapter,
   lookupCouncilAddresses,
 } from "@/lib/councils/councilAddressAdapters";
 import { lookupAddressesByPostcode } from "@/lib/councils/resolveAddressUprn";
@@ -25,6 +26,7 @@ export interface PostcodeLookupResponse {
   supportLevel: CouncilSupportLevel;
   requiresUprn: boolean;
   addressSource: "council" | "os_places" | "none";
+  addressLookupBlocked: boolean;
   addresses: PostcodeAddressOption[];
 }
 
@@ -68,6 +70,9 @@ export async function postcodeLookupAction(
       street: addr.street,
     }));
 
+    const addressLookupBlocked =
+      addresses.length === 0 && isBlockedCouncilAddressAdapter(councilSlug);
+
     if (!result.council) {
       return {
         ok: true,
@@ -77,6 +82,7 @@ export async function postcodeLookupAction(
         supportLevel: "coming_soon",
         requiresUprn: false,
         addressSource,
+        addressLookupBlocked: false,
         addresses,
       };
     }
@@ -90,6 +96,7 @@ export async function postcodeLookupAction(
         result.council.providerMode === "recurrence" ? "recurrence" : "auto",
       requiresUprn: result.council.requiresUprn,
       addressSource,
+      addressLookupBlocked,
       addresses,
     };
   } catch (error) {
