@@ -1,5 +1,6 @@
 import {
   buildPublicStats,
+  councilCountLine,
   startOfIsoWeekUtc,
   trimLeadingZeroMessages,
 } from "./publicStats";
@@ -15,6 +16,18 @@ describe("startOfIsoWeekUtc", () => {
     expect(startOfIsoWeekUtc(new Date("2026-12-10T12:00:00Z"))).toBe(
       "2026-12-07",
     );
+  });
+});
+
+describe("councilCountLine", () => {
+  it("shows the live count", () => {
+    expect(councilCountLine(13)).toBe("Live across 13 councils so far.");
+    expect(councilCountLine(1)).toBe("Live across 1 council so far.");
+  });
+
+  it("shows nothing when stats are missing or empty", () => {
+    expect(councilCountLine(0)).toBeNull();
+    expect(councilCountLine(NaN)).toBeNull();
   });
 });
 
