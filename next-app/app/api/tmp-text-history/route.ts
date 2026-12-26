@@ -51,8 +51,11 @@ export async function GET(request: Request) {
   if (source === "voodoo") {
     const url = new URL("https://api.voodoosms.com/report");
     url.searchParams.set("limit", "1000");
-    url.searchParams.set("start", "2025-01-01T00:00:00+00:00");
-    url.searchParams.set("end", "2026-12-31T00:00:00+00:00");
+    const q = new URL(request.url).searchParams;
+    for (const k of ["start", "end", "sent_at"]) {
+      const v = q.get(k);
+      if (v) url.searchParams.set(k, v);
+    }
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${process.env.VOODOO_SMS_API_KEY}` },
       cache: "no-store",
