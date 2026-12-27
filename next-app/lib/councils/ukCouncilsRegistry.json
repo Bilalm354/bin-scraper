@@ -2727,7 +2727,7 @@
     "requiresUprn": true,
     "requiresWebDriver": false,
     "skipGetUrl": true,
-    "providerMode": "ukbcd"
+    "providerMode": "api"
   },
   {
     "councilSlug": "monmouthshire",

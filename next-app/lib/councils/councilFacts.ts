@@ -229,6 +229,21 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
       showUntil: "2027-01-04",
     },
   },
+  "mole-valley": {
+    checkUrl: "https://myproperty.molevalley.gov.uk/molevalley/",
+    outBy: "6am",
+    frequencies: {
+      rows: [
+        { bin: "Recycling", howOften: "Every 2 weeks" },
+        { bin: "Refuse", howOften: "Every 2 weeks" },
+        { bin: "Food waste", howOften: "Weekly" },
+      ],
+      partial: true,
+      source:
+        "https://www.molevalley.gov.uk/bins-recycling/calendar-collection-day/",
+      checkedOn: "2026-12-27",
+    },
+  },
   "north-lincolnshire": {
     checkUrl:
       "https://www.northlincs.gov.uk/bins-waste-and-recycling/bin-and-box-collection-dates/",

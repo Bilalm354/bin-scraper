@@ -68,6 +68,17 @@ export const COUNCIL_PAGES: CouncilPage[] = [
     bins: ["Refuse", "Recycling"],
   },
   {
+    slug: "mole-valley",
+    place: "Mole Valley",
+    council: "Mole Valley District Council",
+    bins: [
+      "Refuse (black bin)",
+      "Recycling (green bin)",
+      "Garden waste (brown lid)",
+      "Food waste",
+    ],
+  },
+  {
     slug: "north-lincolnshire",
     place: "North Lincolnshire",
     council: "North Lincolnshire Council",

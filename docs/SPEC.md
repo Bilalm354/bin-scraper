@@ -20,10 +20,11 @@
 - **Database (`0001_v2_foundation.sql` + `0002_reliability_and_stats.sql` + `0003_bot_check_blocks.sql` applied):**
   - All `9` tables exist with RLS enabled (`bot_check_blocks`, `users`, `upcoming_collections`, `recurrence_rules`, `holiday_overrides`, `notification_logs`, `feedback_reports`, `sms_verifications`, `sync_runs`).
   - **Session Pooler required:** Direct host (`db.afcoeheaxmbxhrwtsyqn.supabase.co`) is IPv6-only; GitHub Actions, Vercel, and scripts must use the IPv4 Session pooler (`aws-0-eu-west-2.pooler.supabase.com:5432`, user `postgres.afcoeheaxmbxhrwtsyqn`).
-- **Active User Roster (`20` total: `20/20` active across `13` councils and `15` unique addresses):**
+- **Active User Roster (`21` total: `21/21` active across `14` councils and `16` unique addresses):**
   - `boston` (`7` active users across `2` addresses via `recurrence` rules + holiday overrides)
   - `rochdale` (`1` active user across `1` address via `recurrence` rules + holiday overrides; AchieveService returns CloudFront 403 from cloud IPs including Vercel `lhr1`)
   - `west-suffolk` (`2` active users)
+  - `mole-valley` (`1` active user; read directly from the council feed by `lib/councils/moleValleyFeed.ts`, because the library only sees the first 10 homes in a postcode and the council omits its intermediate TLS certificate, which we supply)
   - `bury` (`1`), `camden` (`1` via JSON API), `city-of-bristol` (`1`), `croydon` (`1` via Chrome), `leicester` (`1`, verified Dec 13 & activated via `biffaleicester.co.uk` `get_uprn_api`), `north-lincolnshire` (`1`), `north-northamptonshire` (`1`), `pembrokeshire` (`1`), `south-oxfordshire` (`1`), `st-helens` (`1` via Chrome worker).
 - **Boston Deterministic Schedule (`8` active `recurrence_rules` across `2` addresses + `3` verified `holiday_overrides`):**
   - Confirmed 3-weekly `21d` refuse/recycling rotation + weekly `7d` food caddy: `Green Refuse Bin` (`21`d, anchor `2026-12-21`), `Blue Recycling Bin` (`21`d, anchor `2026-12-14`), `Purple-lidded Paper/Card Bin` (`21`d, anchor `2026-12-28`), and `Food Waste Caddy` (`7`d, anchor `2026-10-19`).
@@ -31,9 +32,9 @@
 - **Rochdale Deterministic Schedule (`4` active `recurrence_rules` across `1` address + `2` verified `holiday_overrides`):**
   - Switched from `ukbcd` to `recurrence` (Dec 2026) after AchieveService began returning CloudFront `403` from both GitHub Actions and Vercel `lhr1`. Derived from 6 consecutive verified Tuesday collections (`2026-12-15` through `2027-01-19`): `Food and Garden` (`7`d, anchor `2026-12-15`), `Glass and Bottles` (`21`d, anchor `2026-12-15`), `General Waste` (`21`d, anchor `2026-12-22`), and `Paper and Cardboard` (`21`d, anchor `2026-12-29`).
   - Verified Christmas 2026 / New Year 2027 `holiday_overrides` per `rochdale.gov.uk`: Fri `2026-12-25` → Mon `2026-12-28`; Fri `2027-01-01` → Mon `2027-01-04` (Tuesday collections unchanged).
-- **100% Free Stack Choice & Address/UPRN Lookup (`6` working free council adapters + fallback):**
+- **100% Free Stack Choice & Address/UPRN Lookup (`7` working free council adapters + fallback):**
   - **OS Places API** remains excluded from OS Data Hub's free tier, so `OS_PLACES_API_KEY` stays unset.
-  - Built-in free, non-CAPTCHA council postcode adapters cover `6` councils: `city-of-bristol`, `leicester`, `north-lincolnshire`, `north-northamptonshire`, `pembrokeshire`, and `south-oxfordshire`.
+  - Built-in free, non-CAPTCHA council postcode adapters cover `7` councils: `city-of-bristol`, `leicester`, `mole-valley`, `north-lincolnshire`, `north-northamptonshire`, `pembrokeshire`, and `south-oxfordshire`.
   - The `rochdale` and `west-suffolk` AchieveService adapters are disabled (`BLOCKED_ADDRESS_ADAPTER_SLUGS`) because their `achieveservice.com` portals return CloudFront `403` from cloud IPs (`lhr1` and GitHub Actions). Sign-up falls back to manual `findmyaddress.co.uk` UPRN guidance for `west-suffolk` and manual calendar setup for `rochdale`, just like other councils requiring manual UPRN entry.
 
 ## 3. Environment & Secrets Matrix
