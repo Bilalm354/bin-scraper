@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Mono, Inter } from "next/font/google";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
+import { VisitTracker } from "@/components/VisitTracker";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ReactNode } from "react";
 import "./globals.css";
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <div>{children}</div>
         </ThemeProvider>
         <SiteAnalytics />
+        <VisitTracker />
       </body>
     </html>
   );

@@ -70,6 +70,13 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - Texts link to the council's checker through `/c/<slug>`, which redirects to `checkUrl` in `councilFacts.ts`. Council addresses are too long to put in a text. Keep `checkUrl` a page that works all year.
 - Keep the wording in `sampleReminder.ts` the same as the real text (a test checks this).
 
+## Where visitors come from
+
+- `binday.org/linkedin` and the other short links are listed in `SHORT_LINK_SOURCES` (`lib/visits/visitSource.ts`). Each redirects to `/?ref=<name>`. To add one, add its name there. Any `?ref=` or `utm_source` tag also works.
+- `components/VisitTracker.tsx` posts one anonymous visit to `/api/visit`, saved in `site_visits`. It skips bots, previews, reloads, `/r/`, `/admin` and signed-in admins. The source is also saved on the new user, and `/admin` shows both.
+- Do not save the source on the visitor's device (cookies, localStorage, sessionStorage) without asking for consent, and do not link a visit row to a user. The privacy page describes what we keep, so update it with any change.
+- Many apps send no source. "Unknown" is normal, which is why the success screen asks how they heard about us (`users.heard_from`).
+
 ## Schedule sync
 
 - `scripts/syncSchedules.ts` fetches collections per address, validates them with `lib/schedules/validateSchedule.ts`, and writes `upcoming_collections`, `sync_runs`, and the legacy user fields.

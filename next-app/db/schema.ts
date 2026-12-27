@@ -36,6 +36,11 @@ export const usersTable = pgTable(
     unsubscribedAt: timestamp("unsubscribed_at"),
     manageToken: text("manage_token").unique(),
     expectedWeekday: integer("expected_weekday"),
+    signupSource: text("signup_source"),
+    signupReferrer: text("signup_referrer"),
+    signupLandingPath: text("signup_landing_path"),
+    /** Their own answer to "How did you hear about us?". */
+    heardFrom: text("heard_from"),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [
@@ -179,6 +184,20 @@ export const botCheckBlocksTable = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [index("bot_check_blocks_created_idx").on(table.createdAt)]
+);
+
+/** Anonymous visits: where they came from, never who. */
+export const siteVisitsTable = pgTable(
+  "site_visits",
+  {
+    id: serial("id").primaryKey(),
+    source: text("source").notNull(),
+    referrerHost: text("referrer_host"),
+    landingPath: text("landing_path").notNull(),
+    device: text("device").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("site_visits_created_idx").on(table.createdAt)]
 );
 
 export const syncRunsTable = pgTable(

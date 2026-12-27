@@ -13,6 +13,7 @@ import {
   requestSignupOtp,
   verifySignupOtpAndCreateUser,
 } from "@/app/serverActions/smsOtp";
+import { HeardFromQuestion } from "@/components/HeardFromQuestion";
 import { SampleText } from "@/components/SampleText";
 import { ShareWithNeighbour } from "@/components/ShareWithNeighbour";
 import { WheelieBinIcon } from "@/components/WheelieBinIcon";
@@ -36,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { councilCountLine } from "@/lib/stats/publicStats";
+import { getCurrentVisit } from "@/lib/visits/currentVisit";
 import {
   otpSignUpSchema,
   type OtpSignUpInput,
@@ -199,6 +201,7 @@ export function SignUpForm({
       const res = await verifySignupOtpAndCreateUser({
         ...values,
         otpCode,
+        visit: getCurrentVisit(),
         recurrenceBinType:
           lookup?.supportLevel === "recurrence" && recurrenceNextDate
             ? recurrenceBinType
@@ -263,6 +266,7 @@ export function SignUpForm({
             or delete your data.
           </p>
           <ShareWithNeighbour councilSlug={lookup?.councilSlug} />
+          <HeardFromQuestion token={completion.managePath.replace("/r/", "")} />
         </CardContent>
       </Card>
     );
