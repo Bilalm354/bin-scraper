@@ -200,6 +200,22 @@ describe("verifySignupOtpAndCreateUser", () => {
     expect(mockReportPendingCouncil).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      { source: "linkedin", referrerHost: null, landingPath: "/" },
+      { signupSource: "linkedin", signupLandingPath: "/" },
+    ],
+    [
+      { source: "x y", referrerHost: null, landingPath: "/r/token" },
+      { signupSource: null, signupLandingPath: null },
+    ],
+  ])("saves how they found us, and never fails over it", async (visit, saved) => {
+    mockInsertUser.mockResolvedValue({ id: 79 });
+    const res = await verifySignupOtpAndCreateUser({ ...baseInput, visit });
+    expect(res).toMatchObject({ ok: true });
+    expect(mockInsertUser).toHaveBeenCalledWith(expect.objectContaining(saved));
+  });
+
   it("signs up people whose council is not covered yet, without activating them", async () => {
     // A GitHub outage must not lose the sign-up.
     mockReportPendingCouncil.mockRejectedValueOnce(new Error("GitHub is down"));

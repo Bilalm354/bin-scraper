@@ -27,6 +27,11 @@ export default function PrivacyPage() {
               before a collection. If we do not cover your council yet, we keep
               the same details so we can add it and start your texts.
             </p>
+            <p>
+              We also save how you found us: the site or link you came from, the
+              page you arrived on, and your answer if you tell us how you heard
+              about Bin Day.
+            </p>
           </section>
 
           <section className="space-y-2">
@@ -55,7 +60,10 @@ export default function PrivacyPage() {
               <li>
                 <strong>Visitor counts:</strong> Vercel Web Analytics counts page
                 visits without cookies. Your private reminder link is removed from
-                the page address first.
+                the page address first. We also keep our own anonymous count of
+                which sites and links people arrive from, and whether they were
+                on a phone or computer. It uses no cookies and does not include
+                your IP address.
               </li>
             </ul>
           </section>
