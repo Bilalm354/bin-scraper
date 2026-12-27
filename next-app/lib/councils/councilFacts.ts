@@ -106,8 +106,7 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
     },
   },
   "city-of-bristol": {
-    checkUrl:
-      "https://bristolwastecompany.co.uk/household/bins-and-recycling-collection-days/",
+    checkUrl: "https://waste.bristol.gov.uk/collection-day-finder",
     frequencies: {
       rows: [
         { bin: "Recycling", howOften: "Weekly" },
@@ -122,7 +121,7 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
       title: CHRISTMAS,
       tables: [],
       notes: [
-        "Your bin day changes for a few weeks. Check your new dates on the collection calendar.",
+        "Your bin day changes for a few weeks. Check your new dates with the council's bin day finder.",
         "Paid garden waste collections are paused from 21 December and restart on 25 January.",
       ],
       source: "https://bristolwastecompany.co.uk/household/festive/",

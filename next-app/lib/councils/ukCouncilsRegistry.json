@@ -564,14 +564,14 @@
     "name": "City of Bristol",
     "onsCode": "E06000023",
     "ukbcdModule": "BristolCityCouncil",
-    "defaultUrl": "https://bristolcouncil.powerappsportals.com/completedynamicformunauth/?servicetypeid=7dce896c-b3ba-ea11-a812-000d3a7f1cdc",
+    "defaultUrl": "https://waste.bristol.gov.uk/collection-day-finder",
     "urlTemplate": null,
     "requiresPostcode": false,
     "requiresHouseNumber": false,
     "requiresUprn": true,
     "requiresWebDriver": false,
     "skipGetUrl": true,
-    "providerMode": "ukbcd"
+    "providerMode": "api"
   },
   {
     "councilSlug": "broadland",
