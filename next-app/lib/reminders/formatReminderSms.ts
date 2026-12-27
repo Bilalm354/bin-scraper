@@ -2,7 +2,9 @@ import {
   calculateSmsSegments,
   type SmsSegmentInfo,
 } from "../../functions/sendSms";
-import { formatUkShortDate } from "../date/ukDate";
+import { getCouncilCheckPath } from "../councils/councilCheckLink";
+import { formatUkShortDate, SHORT_WEEKDAYS } from "../date/ukDate";
+import type { TomorrowPlan } from "./movedCollections";
 
 const GSM7_ALLOWED_CHARS = new Set(
   "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -33,14 +35,41 @@ function formatBinList(bins: string[]): string {
   return `${bins.slice(0, -1).join(", ")} & ${bins[bins.length - 1]}`;
 }
 
+/** Bin lists from full to shortest, for when the text would be too long. */
+function binListOptions(bins: string[]): string[] {
+  const options = [formatBinList(bins)];
+  if (bins.length > 2) {
+    options.push(`${bins[0]}, ${bins[1]} +${bins.length - 2} more`);
+  }
+  if (bins.length > 1) options.push(`${bins[0]} +${bins.length - 1} more`);
+  return options;
+}
+
+function cleanBinNames(binTypes: string[]): string[] {
+  const clean = binTypes.map(toGsm7SafeText).filter(Boolean);
+  return clean.length > 0 ? clean : ["Bin collection"];
+}
+
+/**
+ * Writes the evening text about tomorrow.
+ *
+ * - Normal day: tomorrow's bins.
+ * - `usualWeekday`: tomorrow's bins, flagged as not the usual day.
+ * - `moved` with bins tomorrow: tomorrow's bins, then the ones that moved.
+ * - `moved` with none tomorrow: says so and gives the real date.
+ */
 export function formatReminderSms({
   dateStr,
   binTypes,
+  usualWeekday,
+  moved,
+  councilSlug,
   reportToken,
   appBaseUrl = "https://binday.org",
-}: {
+}: TomorrowPlan & {
   dateStr: string;
-  binTypes: string[];
+  /** Adds the link to the council's own checker, when we have one. */
+  councilSlug?: string | null;
   reportToken: string;
   appBaseUrl?: string;
 }): { message: string } & SmsSegmentInfo {
@@ -48,47 +77,52 @@ export function formatReminderSms({
   const compactHost = appBaseUrl
     .replace(/^https?:\/\//i, "")
     .replace(/\/+$/, "");
-  const link = `${compactHost}/r/${reportToken}`;
+  const checkPath = councilSlug ? getCouncilCheckPath(councilSlug) : null;
+  const links =
+    (checkPath ? `\nCheck: ${compactHost}${checkPath}` : "") +
+    `\nStop or report: ${compactHost}/r/${reportToken}`;
 
-  const cleanBins = binTypes.map(toGsm7SafeText).filter(Boolean);
-  const effectiveBins = cleanBins.length > 0 ? cleanBins : ["Bin collection"];
+  const movedDate = moved ? formatUkShortDate(moved.collectionDate) : "";
+  const isMovedOnly = moved !== undefined && binTypes.length === 0;
 
-  const prefix = `Bin Day: Tomorrow (${shortDate}) - `;
-  const suffix = `. Wrong day or want to stop? ${link}`;
-
-  const candidateFull = `${prefix}${formatBinList(effectiveBins)}${suffix}`;
-  const fullInfo = calculateSmsSegments(candidateFull);
-  if (fullInfo.encoding === "GSM-7" && fullInfo.segments <= 2) {
-    return { message: candidateFull, ...fullInfo };
+  let prefix = `Bin Day: Tomorrow (${shortDate}) - `;
+  let suffix = links;
+  if (isMovedOnly) {
+    prefix = `Bin Day: No collection tomorrow (${shortDate}). Next is ${movedDate} - `;
+    suffix = `. We'll text you the night before.${links}`;
+  } else if (usualWeekday !== undefined) {
+    prefix = `Bin Day: Tomorrow (${shortDate}, not the usual ${SHORT_WEEKDAYS[usualWeekday]}) - `;
   }
 
-  // Try progressively shorter bin summaries before truncating beyond 2 segments
-  if (effectiveBins.length > 2) {
-    const firstTwo = `${effectiveBins[0]}, ${effectiveBins[1]} +${effectiveBins.length - 2} more`;
-    const compact = `${prefix}${firstTwo}${suffix}`;
-    const compactInfo = calculateSmsSegments(compact);
-    if (compactInfo.encoding === "GSM-7" && compactInfo.segments <= 2) {
-      return { message: compact, ...compactInfo };
+  const mainBins = cleanBinNames(isMovedOnly ? moved.binTypes : binTypes);
+  const notes =
+    moved && !isMovedOnly
+      ? binListOptions(cleanBinNames(moved.binTypes)).map(
+          (bins) => `. Not ${bins}: next on ${movedDate}`
+        )
+      : [""];
+
+  // Shorten the lists step by step to stay within 2 segments.
+  for (const bins of binListOptions(mainBins)) {
+    for (const note of notes) {
+      const message = `${prefix}${bins}${note}${suffix}`;
+      const info = calculateSmsSegments(message);
+      if (info.encoding === "GSM-7" && info.segments <= 2) {
+        return { message, ...info };
+      }
     }
   }
 
-  if (effectiveBins.length > 1) {
-    const firstOne = `${effectiveBins[0]} +${effectiveBins.length - 1} more`;
-    const compactOne = `${prefix}${firstOne}${suffix}`;
-    const compactOneInfo = calculateSmsSegments(compactOne);
-    if (compactOneInfo.encoding === "GSM-7" && compactOneInfo.segments <= 2) {
-      return { message: compactOne, ...compactOneInfo };
-    }
-  }
-
-  const maxBinChars = Math.max(8, 306 - prefix.length - suffix.length);
-  const rawJoined = formatBinList(effectiveBins);
+  const note = moved && !isMovedOnly ? `. Other bins: ${movedDate}` : "";
+  const maxBinChars = Math.max(
+    8,
+    306 - prefix.length - note.length - suffix.length
+  );
+  const joined = formatBinList(mainBins);
   const truncatedBins =
-    rawJoined.length > maxBinChars
-      ? `${rawJoined.slice(0, maxBinChars - 3).trimEnd()}...`
-      : rawJoined;
-  const finalMsg = `${prefix}${truncatedBins}${suffix}`;
-  const finalInfo = calculateSmsSegments(finalMsg);
-
-  return { message: finalMsg, ...finalInfo };
+    joined.length > maxBinChars
+      ? `${joined.slice(0, maxBinChars - 3).trimEnd()}...`
+      : joined;
+  const message = `${prefix}${truncatedBins}${note}${suffix}`;
+  return { message, ...calculateSmsSegments(message) };
 }

@@ -30,6 +30,7 @@ describe("sendReminders", () => {
       uprn: null,
       postcode: "SW1A 1AA",
       houseNumber: "1",
+      expectedWeekday: 1,
     },
     {
       id: 2,
@@ -40,6 +41,7 @@ describe("sendReminders", () => {
       uprn: null,
       postcode: "SW1A 1AA",
       houseNumber: "1",
+      expectedWeekday: 1,
     },
     {
       id: 3,
@@ -50,6 +52,7 @@ describe("sendReminders", () => {
       uprn: null,
       postcode: "NW1 8QP",
       houseNumber: "27",
+      expectedWeekday: 1,
     },
     {
       id: 4,
@@ -60,6 +63,7 @@ describe("sendReminders", () => {
       uprn: null,
       postcode: "WA10 1AA",
       houseNumber: "5",
+      expectedWeekday: 1,
     },
   ];
 
@@ -81,17 +85,20 @@ describe("sendReminders", () => {
           uprn: null,
           postcode: "SW1A 1AA",
           houseNumber: "1",
+          expectedWeekday: 1,
         },
       ],
-      getCollectionsByDate: async (date) => {
-        expect(date).toBe("2026-12-14");
+      getCollectionsBetween: async (from, to) => {
+        expect([from, to]).toEqual(["2026-11-23", "2027-01-04"]);
         return [
           {
             addressKey: "boston:sw1a1aa:1",
+            collectionDate: "2026-12-14",
             binTypes: ["Blue Recycling Bin", "Food Caddy"],
           },
           {
             addressKey: "camden:nw18qp:27",
+            collectionDate: "2026-12-14",
             binTypes: ["Rubbish"],
           },
         ];
@@ -160,6 +167,7 @@ describe("sendReminders", () => {
       blocked: 0,
       failed: 1,
       skippedAlreadySent: 2,
+      movedNotices: 0,
     });
 
     expect(events).toEqual([
@@ -174,7 +182,7 @@ describe("sendReminders", () => {
 
     expect(sendSmsFn).toHaveBeenCalledTimes(2);
     expect(sendSmsFn.mock.calls[0][0].message).toContain(
-      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy. Wrong day or want to stop? binday.org/r/tok12345678"
+      "Bin Day: Tomorrow (Mon 14 Dec) - Blue Recycling Bin & Food Caddy\nCheck: binday.org/c/boston\nStop or report: binday.org/r/tok12345678"
     );
 
     expect(logs).toHaveLength(2);
@@ -193,5 +201,44 @@ describe("sendReminders", () => {
     expect(alerts).toHaveLength(1);
 
     errSpy.mockRestore();
+  });
+
+  it("texts that tomorrow's collection moved, then still reminds before the real day", async () => {
+    const logs: NotificationLogInsert[] = [];
+    const store: SendRemindersStore = {
+      getActiveUsers: async () => [
+        { ...makeUsers()[0], councilSlug: "west-suffolk", expectedWeekday: 3 },
+      ],
+      getCollectionsBetween: async () =>
+        ["2026-12-23", "2027-01-02"].map((collectionDate) => ({
+          addressKey: "boston:sw1a1aa:1",
+          collectionDate,
+          binTypes: ["Food Bins"],
+        })),
+      // Same rule as the database: one live text per user and date.
+      getAlreadySentLiveUserIds: async (date) =>
+        new Set(logs.filter((l) => l.collectionDate === date).map((l) => l.userId)),
+      reserveNotificationLog: async (row) => ({ id: logs.push(row) }),
+      finalizeNotificationLog: async () => {},
+    };
+    const sendSmsFn = jest.fn(async () => ({
+      status: "sent" as const,
+      segments: 1,
+      encoding: "GSM-7" as const,
+    }));
+    const run = (day: string) =>
+      sendReminders({ now: new Date(`${day}T18:30:00Z`), store, sendSmsFn });
+
+    expect(await run("2026-12-29")).toMatchObject({ sent: 1, movedNotices: 1 });
+    expect(await run("2026-12-29")).toMatchObject({ sent: 0, skippedAlreadySent: 1 });
+    expect(await run("2026-12-30")).toMatchObject({ targeted: 0 });
+    expect(await run("2027-01-01")).toMatchObject({ sent: 1, movedNotices: 0 });
+
+    expect(logs.map((l) => [l.collectionDate, l.binCount])).toEqual([
+      ["2026-12-30", 0],
+      ["2027-01-02", 1],
+    ]);
+    expect(logs[0].message).toContain("No collection tomorrow (Wed 30 Dec)");
+    expect(logs[1].message).toContain("Tomorrow (Sat 2 Jan, not the usual Wed)");
   });
 });

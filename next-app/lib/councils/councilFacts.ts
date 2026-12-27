@@ -281,7 +281,7 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
     },
   },
   "north-northamptonshire": {
-    checkUrl: "https://www.northnorthants.gov.uk/christmas/bin-service-over-christmas",
+    checkUrl: "https://www.northnorthants.gov.uk/bins/bin-collection-day",
     frequencies: {
       rows: [
         { bin: "Garden waste (paid)", howOften: "Every 2 weeks" },
