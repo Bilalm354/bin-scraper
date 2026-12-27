@@ -243,6 +243,17 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
         "https://www.molevalley.gov.uk/bins-recycling/calendar-collection-day/",
       checkedOn: "2026-12-27",
     },
+    holidays: {
+      title: "Christmas and New Year",
+      tables: [],
+      notes: [
+        "No changes. The council's calendar shows collections on their usual days.",
+      ],
+      source:
+        "https://www.molevalley.gov.uk/bins-recycling/calendar-collection-day/",
+      checkedOn: "2026-12-27",
+      showUntil: "2027-01-03",
+    },
   },
   "north-lincolnshire": {
     checkUrl:
