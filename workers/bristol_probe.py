@@ -1,29 +1,31 @@
-"""Temporary: what does Bristol's API answer now? Uses City Hall only."""
-import json, requests
-H = {"Ocp-Apim-Subscription-Key": "47ffd667d69c4a858f92fc38dc24b150",
-     "Origin": "https://bristolcouncil.powerappsportals.com",
-     "Referer": "https://bristolcouncil.powerappsportals.com/"}
-B = "https://bcprdapidyna002.azure-api.net/"
-def show(n, r):
-    print("==", n, r.status_code, dict((k, v) for k, v in r.headers.items() if k.lower() in ("content-type", "server", "retry-after", "www-authenticate")))
-    print(r.text[:1500])
-def post(path, body):
+"""Temporary: which date API does the council's own page call now?"""
+import re, requests
+from urllib.parse import urljoin
+s = requests.Session()
+PAT = re.compile(r"(azure-api|collectiondate|nextcollection|alloy|subscription-key|\$\.ajax|fetch\()", re.I)
+def look(url, **k):
     try:
-        return requests.post(B + path, headers=H, json=body, timeout=40)
+        r = s.get(url, timeout=30, **k)
     except Exception as e:
-        print("==", path, type(e).__name__); return None
-r = requests.get("https://bristolcouncil.powerappsportals.com/completedynamicformunauth/", params={"servicetypeid": "7dce896c-b3ba-ea11-a812-000d3a7f1cdc"}, timeout=40)
-print("portal", r.status_code, len(r.text))
-r = post("bcprdfundyna001-llpg/LLPGService", {"postcode": "BS1 5TR"})
-uprns = []
-if r is not None:
-    print("llpg", r.status_code)
-    try:
-        d = r.json(); rows = d.get("data", d) if isinstance(d, dict) else d
-        uprns = [str(x.get("UPRN") or x.get("GAZ_ID") or "").replace("UPRN", "") for x in rows][:3]; print("rows", len(rows), "keys", list(rows[0]))
-    except Exception as e:
-        print(type(e).__name__, r.text[:300])
-for u in ["116638"] + uprns[:1]:
-    for v in {u, u.lstrip("0")}:
-        r = post("bcprdfundyna001-alloy/NextCollectionDates", {"uprn": v})
-        if r is not None: show("dates len %d" % len(v), r)
+        print("##", url, type(e).__name__); return ""
+    print("##", r.status_code, r.url[:160], len(r.text))
+    return r.text
+def hits(t):
+    seen = set()
+    for m in PAT.finditer(t):
+        seg = re.sub(r"\s+", " ", t[max(0, m.start()-120):m.end()+220])
+        if m.start() // 300 in seen: continue
+        seen.add(m.start() // 300); print("  >", seg)
+        if len(seen) > 14: break
+u = "https://bristolcouncil.powerappsportals.com/completedynamicformunauth/?servicetypeid=7dce896c-b3ba-ea11-a812-000d3a7f1cdc"
+t = look(u); hits(t)
+for src in re.findall(r'<script[^>]+src="([^"]+)"', t):
+    f = urljoin(u, src)
+    if re.search(r"jquery|bootstrap|appinsights|polyfill", f, re.I): continue
+    j = look(f); hits(j)
+for u in ["https://bristolwastecompany.co.uk/household/bins-and-recycling-collection-days/", "https://bristolwastecompany.co.uk/household/festive/", "https://www.bristol.gov.uk/residents/bins-and-recycling/bins-and-recycling-collection-dates"]:
+    t = look(u)
+    print("  title", re.findall(r"<title>(.*?)</title>", t, re.S)[:1])
+    for l in sorted(set(re.findall(r'(?:href|src|action)="([^"]*(?:collection|calendar|portal|api|widget|form)[^"]*)"', t, re.I)))[:25]: print("  link", l[:200])
+    txt = re.sub(r"\s+", " ", re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", t, flags=re.S))
+    for m in list(re.finditer(r"(maintenance|unavailable|new (?:system|calendar|website|tool)|collection calendar|check your)", txt, re.I))[:6]: print("  text", txt[max(0,m.start()-120):m.end()+200])
