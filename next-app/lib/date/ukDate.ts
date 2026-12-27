@@ -2,7 +2,7 @@ import { addDaysIso, parseIsoDateToUtcMs } from "../schedules/recurrenceEngine";
 
 const UK_TIMEZONE = "Europe/London";
 
-const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const SHORT_MONTHS = [
   "Jan",
   "Feb",

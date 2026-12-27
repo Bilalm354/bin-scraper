@@ -63,6 +63,13 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - "Tell a neighbour" (`components/ShareWithNeighbour.tsx`) is on the portal, the sign-up success screen and council pages. Keep it out of the SMS: we promise no marketing texts, and it adds segments. It must only share public pages, never a `/r/` link.
 - `lib/analytics/analyticsUrl.ts` removes `/r/` tokens before a visit is counted, and counts shared links under `/shared`.
 
+## Reminder texts
+
+- `lib/reminders/movedCollections.ts` compares the dates with the address's usual weekday and decides what to text about tomorrow: the normal reminder, one flagged "not the usual Fri", one naming bins that moved, or "No collection tomorrow" with the real date.
+- A "No collection tomorrow" text is logged under tomorrow's date with `bin_count` 0. Never log it under the real date: the one-text-per-date rule would then block the real reminder.
+- Texts link to the council's checker through `/c/<slug>`, which redirects to `checkUrl` in `councilFacts.ts`. Council addresses are too long to put in a text. Keep `checkUrl` a page that works all year.
+- Keep the wording in `sampleReminder.ts` the same as the real text (a test checks this).
+
 ## Where visitors come from
 
 - `binday.org/linkedin` and the other short links are listed in `SHORT_LINK_SOURCES` (`lib/visits/visitSource.ts`). Each redirects to `/?ref=<name>`. To add one, add its name there. Any `?ref=` or `utm_source` tag also works.

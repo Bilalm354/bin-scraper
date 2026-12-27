@@ -27,7 +27,7 @@ export function SampleText({ initialDate }: { initialDate: string }) {
         <p className="mb-2 text-center text-[11px] text-muted-foreground">
           Tonight
         </p>
-        <p className="w-fit max-w-[88%] rounded-[20px] rounded-bl-md bg-slate-200 px-3.5 py-2.5 text-sm leading-snug text-slate-900 dark:bg-slate-700 dark:text-slate-50">
+        <p className="w-fit max-w-[88%] whitespace-pre-line rounded-[20px] rounded-bl-md bg-slate-200 px-3.5 py-2.5 text-sm leading-snug text-slate-900 dark:bg-slate-700 dark:text-slate-50">
           {sampleReminderBody(dateStr)}
           <span className="whitespace-nowrap underline underline-offset-2">
             {SAMPLE_LINK}

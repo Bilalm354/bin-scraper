@@ -24,7 +24,7 @@ export default function PrivacyPage() {
               UK mobile number, and property address (house number/name, postcode,
               and optional street/UPRN) strictly to look up your local
               council&apos;s waste collection dates and text you the evening
-              before a collection. If we do not cover your council yet, we keep
+              before a collection, or when your usual day has changed. If we do not cover your council yet, we keep
               the same details so we can add it and start your texts.
             </p>
             <p>

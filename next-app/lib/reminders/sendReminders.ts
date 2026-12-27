@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "../../db";
 import {
   notificationLogsTable,
@@ -13,6 +13,11 @@ import { getUkTomorrowDateString } from "../date/ukDate";
 import { getAppEnv, getSmsEnv, type SmsMode } from "../env";
 import { buildAddressKey } from "../normalize";
 import { formatReminderSms } from "./formatReminderSms";
+import {
+  patternWindow,
+  planForTomorrow,
+  type DatedCollection,
+} from "./movedCollections";
 
 export interface ReminderCandidateUser {
   id: number;
@@ -23,6 +28,7 @@ export interface ReminderCandidateUser {
   uprn: string | null;
   postcode: string;
   houseNumber: string;
+  expectedWeekday: number | null;
 }
 
 export interface NotificationLogInsert {
@@ -47,9 +53,10 @@ export interface NotificationLogFinalize {
 
 export interface SendRemindersStore {
   getActiveUsers(): Promise<ReminderCandidateUser[]>;
-  getCollectionsByDate(
-    collectionDate: string
-  ): Promise<Array<{ addressKey: string; binTypes: string[] }>>;
+  getCollectionsBetween(
+    from: string,
+    to: string
+  ): Promise<Array<DatedCollection & { addressKey: string }>>;
   getAlreadySentLiveUserIds(collectionDate: string): Promise<Set<number>>;
   reserveNotificationLog(row: NotificationLogInsert): Promise<{ id: number }>;
   finalizeNotificationLog(
@@ -70,6 +77,7 @@ const defaultStore: SendRemindersStore = {
         uprn: usersTable.uprn,
         postcode: usersTable.postcode,
         houseNumber: usersTable.houseNumber,
+        expectedWeekday: usersTable.expectedWeekday,
       })
       .from(usersTable)
       .where(
@@ -77,14 +85,20 @@ const defaultStore: SendRemindersStore = {
       );
   },
 
-  async getCollectionsByDate(collectionDate: string) {
+  async getCollectionsBetween(from: string, to: string) {
     return db
       .select({
         addressKey: upcomingCollectionsTable.addressKey,
+        collectionDate: upcomingCollectionsTable.collectionDate,
         binTypes: upcomingCollectionsTable.binTypes,
       })
       .from(upcomingCollectionsTable)
-      .where(eq(upcomingCollectionsTable.collectionDate, collectionDate));
+      .where(
+        and(
+          gte(upcomingCollectionsTable.collectionDate, from),
+          lte(upcomingCollectionsTable.collectionDate, to)
+        )
+      );
   },
 
   async getAlreadySentLiveUserIds(collectionDate: string) {
@@ -152,6 +166,8 @@ export interface SendRemindersSummary {
   blocked: number;
   failed: number;
   skippedAlreadySent: number;
+  /** Of `targeted`, texts that only say tomorrow's collection has moved. */
+  movedNotices: number;
 }
 
 export interface SendRemindersDeps {
@@ -180,16 +196,19 @@ export async function sendReminders(
   const { SMS_MODE } = getSmsEnv();
   const { NEXT_PUBLIC_APP_URL } = getAppEnv();
   const targetDate = getUkTomorrowDateString(now);
+  const window = patternWindow(targetDate);
 
   const [activeUsers, collections, alreadySentIds] = await Promise.all([
     store.getActiveUsers(),
-    store.getCollectionsByDate(targetDate),
+    store.getCollectionsBetween(window.from, window.to),
     store.getAlreadySentLiveUserIds(targetDate),
   ]);
 
-  const binsByAddress = new Map<string, string[]>();
+  const collectionsByAddress = new Map<string, DatedCollection[]>();
   for (const col of collections) {
-    binsByAddress.set(col.addressKey, col.binTypes);
+    const list = collectionsByAddress.get(col.addressKey);
+    if (list) list.push(col);
+    else collectionsByAddress.set(col.addressKey, [col]);
   }
 
   const summary: SendRemindersSummary = {
@@ -201,6 +220,7 @@ export async function sendReminders(
     blocked: 0,
     failed: 0,
     skippedAlreadySent: 0,
+    movedNotices: 0,
   };
 
   for (const user of activeUsers) {
@@ -218,12 +238,19 @@ export async function sendReminders(
         houseNumber: user.houseNumber,
       });
 
-    const binTypes = binsByAddress.get(addrKey);
-    if (!binTypes || binTypes.length === 0) {
+    const plan = planForTomorrow({
+      collections: collectionsByAddress.get(addrKey) ?? [],
+      tomorrow: targetDate,
+      expectedWeekday: user.expectedWeekday,
+    });
+    if (!plan) {
       continue;
     }
 
     summary.targeted += 1;
+    if (plan.binTypes.length === 0) {
+      summary.movedNotices += 1;
+    }
 
     if (alreadySentIds.has(user.id)) {
       summary.skippedAlreadySent += 1;
@@ -232,8 +259,9 @@ export async function sendReminders(
 
     const reportToken = generateToken();
     const { message, segments } = formatReminderSms({
+      ...plan,
       dateStr: targetDate,
-      binTypes,
+      councilSlug: resolvedSlug,
       reportToken,
       appBaseUrl: NEXT_PUBLIC_APP_URL,
     });
@@ -242,13 +270,15 @@ export async function sendReminders(
     try {
       reserved = await store.reserveNotificationLog({
         userId: user.id,
+        // Always tomorrow, even when the text is about a later date. Logging the
+        // real date would make its own reminder look already sent.
         collectionDate: targetDate,
         reportToken,
         message,
         mode: SMS_MODE,
         status: "sending",
         segments,
-        binCount: binTypes.length,
+        binCount: plan.binTypes.length,
       });
     } catch (reserveErr) {
       if (isUniqueViolation(reserveErr)) {
