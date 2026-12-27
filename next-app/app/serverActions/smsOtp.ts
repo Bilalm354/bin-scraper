@@ -203,6 +203,7 @@ export async function verifySignupOtpAndCreateUser(
       recurrenceBinType,
       recurrenceNextDate,
       recurrenceIntervalDays,
+      visit,
     } = parsed.data;
 
     const normalizedPhone = normalizeUkPhone(phone);
@@ -336,6 +337,9 @@ export async function verifySignupOtpAndCreateUser(
       consentGivenAt: now,
       manageToken,
       isActive: shouldAutoActivate,
+      signupSource: visit?.source ?? null,
+      signupReferrer: visit?.referrerHost ?? null,
+      signupLandingPath: visit?.landingPath ?? null,
     });
 
     if (

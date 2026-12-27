@@ -5,6 +5,7 @@ import {
   tryNormalizeUkPhone,
   tryNormalizeUkPostcode,
 } from "../normalize";
+import { visitSourceSchema } from "../visits/visitSource";
 
 export const signUpSchema = z.object({
   name: z
@@ -81,6 +82,8 @@ export const verifyOtpSchema = otpSignUpSchema.extend({
     )
     .optional(),
   recurrenceIntervalDays: z.number().int().min(7).max(28).optional(),
+  // A bad value is dropped: it must never stop a sign-up.
+  visit: visitSourceSchema.nullish().catch(null),
 });
 
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;

@@ -11,10 +11,14 @@ import {
   toggleUserActiveAction,
   updateUserConfigAction,
 } from "@/app/admin/actions";
+import { AdminVisitSources, type AdminVisitRow } from "@/components/AdminVisitSources";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HEARD_FROM_OPTIONS, isHeardFrom } from "@/lib/visits/heardFrom";
+import type { SourceSummaryRow } from "@/lib/visits/sourceSummary";
+import { sourceLabel } from "@/lib/visits/visitSource";
 
 export interface AdminUserRow {
   id: number;
@@ -26,6 +30,8 @@ export interface AdminUserRow {
   isActive: boolean;
   expectedWeekday: number | null;
   nextDue: string | null;
+  signupSource: string | null;
+  heardFrom: string | null;
 }
 
 export interface AdminRecurrenceRow {
@@ -103,6 +109,8 @@ export interface AdminSignUpCodes {
 
 export function AdminDashboardClient({
   signUpCodes,
+  sources,
+  recentVisits,
   users,
   rules,
   overrides,
@@ -112,6 +120,8 @@ export function AdminDashboardClient({
   upcomingCollections,
 }: {
   signUpCodes: AdminSignUpCodes;
+  sources: SourceSummaryRow[];
+  recentVisits: AdminVisitRow[];
   users: AdminUserRow[];
   rules: AdminRecurrenceRow[];
   overrides: AdminHolidayRow[];
@@ -222,6 +232,8 @@ export function AdminDashboardClient({
         </Card>
       </div>
 
+      <AdminVisitSources sources={sources} recentVisits={recentVisits} />
+
       <Card>
         <CardHeader>
           <CardTitle>Users ({users.length})</CardTitle>
@@ -238,6 +250,7 @@ export function AdminDashboardClient({
                 <th className="py-2 pr-3">Mobile</th>
                 <th className="py-2 pr-3">Outcode</th>
                 <th className="py-2 pr-3">Council</th>
+                <th className="min-w-32 py-2 pr-3">Found us via</th>
                 <th className="py-2 pr-3">UPRN</th>
                 <th className="py-2 pr-3">Next Due</th>
                 <th className="py-2 pr-3">Status</th>
@@ -261,6 +274,14 @@ export function AdminDashboardClient({
                     ) : (
                       u.councilSlug || "unset"
                     )}
+                  </td>
+                  <td className="py-2 pr-3 text-xs">
+                    {u.signupSource ? sourceLabel(u.signupSource) : "-"}
+                    {isHeardFrom(u.heardFrom) ? (
+                      <span className="block text-muted-foreground">
+                        Said: {HEARD_FROM_OPTIONS[u.heardFrom]}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="py-2 pr-3 font-mono text-xs">
                     {editingUser === u.id ? (

@@ -16,6 +16,9 @@ export async function insertUser({
   phoneVerifiedAt,
   consentGivenAt,
   manageToken,
+  signupSource,
+  signupReferrer,
+  signupLandingPath,
 }: typeof usersTable.$inferInsert): Promise<{ id: number }> {
   const [inserted] = await db
     .insert(usersTable)
@@ -34,6 +37,9 @@ export async function insertUser({
       phoneVerifiedAt,
       consentGivenAt,
       manageToken,
+      signupSource,
+      signupReferrer,
+      signupLandingPath,
     })
     .returning({ id: usersTable.id });
 

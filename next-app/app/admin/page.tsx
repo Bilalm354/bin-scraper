@@ -20,6 +20,8 @@ import {
 } from "@/lib/auth/otpLimits";
 import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
+import { countVisitsBySource, getRecentVisits } from "@/lib/visits/siteVisits";
+import { summariseSources } from "@/lib/visits/sourceSummary";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,7 @@ export default async function AdminPage() {
   }
 
   const todayUk = getUkDateString();
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   const [
     users,
@@ -41,6 +44,8 @@ export default async function AdminPage() {
     upcomingCollections,
     signUpCodes,
     botBlocks,
+    visitCounts,
+    recentVisits,
   ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
@@ -99,6 +104,8 @@ export default async function AdminPage() {
       .limit(80),
     countRecentOtps(),
     countBlocksSince(new Date(Date.now() - 24 * 60 * 60 * 1000)),
+    countVisitsBySource(thirtyDaysAgo),
+    getRecentVisits(10),
   ]);
 
   return (
@@ -109,6 +116,20 @@ export default async function AdminPage() {
         maxPerHour: MAX_GLOBAL_OTPS_PER_HOUR,
         maxPerDay: MAX_GLOBAL_OTPS_PER_DAY,
       }}
+      sources={summariseSources(
+        visitCounts,
+        users
+          .filter((u) => u.createdAt >= thirtyDaysAgo)
+          .map((u) => u.signupSource)
+      )}
+      recentVisits={recentVisits.map((v) => ({
+        id: v.id,
+        source: v.source,
+        referrerHost: v.referrerHost,
+        landingPath: v.landingPath,
+        device: v.device,
+        createdAt: v.createdAt.toISOString(),
+      }))}
       users={users.map((u) => ({
         id: u.id,
         maskedPhone: maskPhoneForDisplay(u.phone),
@@ -117,6 +138,8 @@ export default async function AdminPage() {
         uprn: u.uprn,
         addressKey: u.addressKey,
         isActive: Boolean(u.isActive) && !u.unsubscribedAt,
+        signupSource: u.signupSource,
+        heardFrom: u.heardFrom,
         expectedWeekday: u.expectedWeekday,
         nextDue: u.binIsNextDueOnTimestamp
           ? u.binIsNextDueOnTimestamp.toISOString().slice(0, 10)
