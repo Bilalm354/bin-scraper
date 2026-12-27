@@ -77,6 +77,7 @@ const DELAYED_UNTIL_18_JANUARY: HolidayChange[] = [
 export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
   boston: {
     checkUrl: "https://www.boston.gov.uk/findwastecollections",
+    outBy: "5:30am",
     holidays: {
       title: CHRISTMAS,
       tables: [
@@ -96,7 +97,9 @@ export const COUNCIL_FACTS: Record<string, CouncilFacts> = {
           ],
         },
       ],
-      notes: ["All other collections stay the same."],
+      notes: [
+        "Food caddy collections have moved for some homes too. Check your own dates with the council.",
+      ],
       source: "https://www.boston.gov.uk/article/21671/Bin-Collection-Calendar",
       checkedOn: CHECKED,
       showUntil: "2027-01-02",

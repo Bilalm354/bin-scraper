@@ -125,6 +125,20 @@ describe("formatReminderSms", () => {
     expect(res.segments).toBeLessThanOrEqual(2);
   });
 
+  it("does not state an unconfirmed date as fact", () => {
+    const res = formatReminderSms({
+      ...base,
+      dateStr: "2026-12-28",
+      binTypes: ["Food Waste Caddy"],
+      isUnsure: true,
+      councilSlug: "boston",
+    });
+    expect(res.message).toBe(
+      "Bin Day: Your collection tomorrow (Mon 28 Dec) may change for the bank holiday. Please check - Food Waste Caddy\nCheck: binday.org/c/boston\nStop or report: binday.org/r/abcdefghijk"
+    );
+    expect(res.segments).toBeLessThanOrEqual(2);
+  });
+
   it("keeps the new date and links when the lists are far too long", () => {
     const long = Array.from({ length: 5 }, (_, i) => `Bin ${i} ${"x".repeat(150)}`);
     for (const binTypes of [long, []]) {

@@ -23,6 +23,9 @@ export const FEEDBACK_CATEGORIES = [
 
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 
+/** Saved when someone says their dates are right. Not a problem report. */
+export const DATES_CONFIRMED = "dates_confirmed";
+
 export const FEEDBACK_CATEGORY_LABELS: Record<FeedbackCategory, string> = {
   wrong_day: "Wrong collection day",
   wrong_bin: "Wrong bin colour/type",
@@ -72,8 +75,10 @@ export interface PortalStore {
     userId: number;
     councilSlug: string;
     collectionDate: string | null;
-    category: FeedbackCategory;
+    category: FeedbackCategory | typeof DATES_CONFIRMED;
     note: string | null;
+    /** Set when there is nothing for us to follow up. */
+    resolvedAt?: Date;
   }): Promise<{ id: number }>;
   attachGithubIssueUrl(reportId: number, issueUrl: string): Promise<void>;
   setUserSubscription(userId: number, active: boolean): Promise<void>;
@@ -173,6 +178,7 @@ export const defaultPortalStore: PortalStore = {
         collectionDate: data.collectionDate,
         category: data.category,
         note: data.note,
+        resolvedAt: data.resolvedAt ?? null,
       })
       .returning({ id: feedbackReportsTable.id });
     return inserted;
@@ -340,6 +346,27 @@ export async function submitPortalFeedback(
   }).catch(() => {});
 
   return { ok: true, issueUrl };
+}
+
+/** Records that someone checked their dates and they were right. */
+export async function confirmPortalDates(
+  { token }: { token: string },
+  store: PortalStore = defaultPortalStore
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await store.resolveByToken(token);
+  if (!ctx) {
+    return { ok: false, error: "This management link is invalid or expired." };
+  }
+  await store.insertFeedbackReport({
+    notificationLogId: ctx.notificationLog?.id ?? null,
+    userId: ctx.user.id,
+    councilSlug: ctx.user.councilSlug ?? "unknown",
+    collectionDate: ctx.notificationLog?.collectionDate ?? null,
+    category: DATES_CONFIRMED,
+    note: null,
+    resolvedAt: new Date(),
+  });
+  return { ok: true };
 }
 
 export async function updatePortalSubscription(

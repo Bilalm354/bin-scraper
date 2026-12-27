@@ -52,6 +52,7 @@ export interface AdminHolidayRow {
   revisedDate: string;
   binType: string | null;
   reason: string | null;
+  isConfirmed: boolean;
 }
 
 export interface AdminReportRow {
@@ -150,6 +151,7 @@ export function AdminDashboardClient({
   const [holRevDate, setHolRevDate] = useState("");
   const [holBinType, setHolBinType] = useState("");
   const [holReason, setHolReason] = useState("");
+  const [holConfirmed, setHolConfirmed] = useState(false);
 
   const activeCount = users.filter((u) => u.isActive).length;
   const openReports = reports.filter((r) => !r.resolvedAt).length;
@@ -543,11 +545,13 @@ export function AdminDashboardClient({
                     revisedDate: holRevDate,
                     binType: holBinType,
                     reason: holReason,
+                    isConfirmed: holConfirmed,
                   });
                   setHolOrigDate("");
                   setHolRevDate("");
                   setHolBinType("");
                   setHolReason("");
+                  setHolConfirmed(false);
                 });
               }}
             >
@@ -593,6 +597,17 @@ export function AdminDashboardClient({
                   placeholder="Christmas Day shift"
                 />
               </div>
+              <label className="flex min-h-11 items-center gap-2.5 text-xs sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={holConfirmed}
+                  onChange={(e) => setHolConfirmed(e.target.checked)}
+                  className="h-5 w-5 shrink-0"
+                />
+                I checked this exact date on the council&apos;s address checker.
+                Leave it off for a date range: the text will say the date may
+                change.
+              </label>
               <Button type="submit" disabled={isPending} className="sm:col-span-2">
                 Save Holiday Override
               </Button>
@@ -611,6 +626,7 @@ export function AdminDashboardClient({
                     <p className="text-muted-foreground">
                       {o.binType || "All bins"}
                       {o.reason ? ` (${o.reason})` : ""}
+                      {o.isConfirmed ? "" : " · Not confirmed"}
                     </p>
                   </div>
                   <Button

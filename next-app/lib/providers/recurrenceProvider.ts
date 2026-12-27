@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../../db";
 import { holidayOverridesTable, recurrenceRulesTable } from "../../db/schema";
 import { generateRecurrenceCollections } from "../schedules/recurrenceEngine";
@@ -34,7 +34,13 @@ export async function fetchRecurrenceCollections({
   const overrides = await db
     .select()
     .from(holidayOverridesTable)
-    .where(eq(holidayOverridesTable.councilSlug, councilSlug));
+    .where(
+      and(
+        eq(holidayOverridesTable.councilSlug, councilSlug),
+        // An unconfirmed date must not move anything. The text says it may change.
+        isNotNull(holidayOverridesTable.verifiedAt)
+      )
+    );
 
   return generateRecurrenceCollections({
     rules,

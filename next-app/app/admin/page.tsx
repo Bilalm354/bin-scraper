@@ -162,6 +162,7 @@ export default async function AdminPage() {
         revisedDate: o.revisedDate,
         binType: o.binType,
         reason: o.reason,
+        isConfirmed: o.verifiedAt !== null,
       }))}
       reports={reports.map((rep) => ({
         id: rep.id,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DatesCheck } from "@/components/DatesCheck";
 import { ReminderPortalClient } from "@/components/ReminderPortalClient";
 import { ShareWithNeighbour } from "@/components/ShareWithNeighbour";
 import { WheelieBinIcon } from "@/components/WheelieBinIcon";
@@ -13,6 +14,7 @@ import {
   getBinBadgeStyle,
   getCollectionDayLabel,
 } from "@/lib/bins/binBadgeStyle";
+import { getCouncilCheckPath } from "@/lib/councils/councilCheckLink";
 import { formatUkShortDate, getUkDateString } from "@/lib/date/ukDate";
 import { loadPortalView } from "@/lib/reminders/portalService";
 
@@ -169,6 +171,11 @@ export default async function ReminderPortalPage({
                   </ul>
                 </div>
               ) : null}
+
+              <DatesCheck
+                token={token}
+                checkPath={getCouncilCheckPath(view.councilSlug)}
+              />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">

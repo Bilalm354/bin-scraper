@@ -2,16 +2,27 @@ import crypto from "node:crypto";
 import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "../../db";
 import {
+  holidayOverridesTable,
   notificationLogsTable,
   upcomingCollectionsTable,
   usersTable,
 } from "../../db/schema";
 import { postToAlertsChannel } from "../../functions/discord/postToAlertsChannel";
 import { sendSms, type SendSmsResult } from "../../functions/sendSms";
-import { findCouncilByLegacyWebsite } from "../councils/resolveCouncil";
-import { getUkTomorrowDateString } from "../date/ukDate";
+import { getCouncilCheckUrl } from "../councils/councilCheckLink";
+import {
+  findCouncilByLegacyWebsite,
+  findCouncilBySlug,
+} from "../councils/resolveCouncil";
+import { getUkDateString, getUkTomorrowDateString } from "../date/ukDate";
 import { getAppEnv, getSmsEnv, type SmsMode } from "../env";
 import { buildAddressKey } from "../normalize";
+import {
+  fetchUkBankHolidays,
+  type BankHolidayEvent,
+} from "../schedules/bankHolidays";
+import { getManualCheckReason } from "../schedules/manualCheck";
+import { isDateUnsure, type CouncilOverride } from "../schedules/unsureDates";
 import { formatReminderSms } from "./formatReminderSms";
 import {
   patternWindow,
@@ -57,6 +68,8 @@ export interface SendRemindersStore {
     from: string,
     to: string
   ): Promise<Array<DatedCollection & { addressKey: string }>>;
+  /** All councils' holiday overrides, confirmed or not. */
+  getHolidayOverrides(): Promise<CouncilOverride[]>;
   getAlreadySentLiveUserIds(collectionDate: string): Promise<Set<number>>;
   reserveNotificationLog(row: NotificationLogInsert): Promise<{ id: number }>;
   finalizeNotificationLog(
@@ -99,6 +112,18 @@ const defaultStore: SendRemindersStore = {
           lte(upcomingCollectionsTable.collectionDate, to)
         )
       );
+  },
+
+  async getHolidayOverrides() {
+    return db
+      .select({
+        councilSlug: holidayOverridesTable.councilSlug,
+        originalDate: holidayOverridesTable.originalDate,
+        revisedDate: holidayOverridesTable.revisedDate,
+        binType: holidayOverridesTable.binType,
+        verifiedAt: holidayOverridesTable.verifiedAt,
+      })
+      .from(holidayOverridesTable);
   },
 
   async getAlreadySentLiveUserIds(collectionDate: string) {
@@ -168,6 +193,8 @@ export interface SendRemindersSummary {
   skippedAlreadySent: number;
   /** Of `targeted`, texts that only say tomorrow's collection has moved. */
   movedNotices: number;
+  /** Of `targeted`, texts that say a bank holiday may change the date. */
+  unsureNotices: number;
 }
 
 export interface SendRemindersDeps {
@@ -180,6 +207,7 @@ export interface SendRemindersDeps {
     collectionDate?: string;
   }) => Promise<SendSmsResult>;
   alertFn?: typeof postToAlertsChannel;
+  fetchBankHolidaysFn?: () => Promise<BankHolidayEvent[]>;
   generateToken?: () => string;
 }
 
@@ -198,11 +226,21 @@ export async function sendReminders(
   const targetDate = getUkTomorrowDateString(now);
   const window = patternWindow(targetDate);
 
-  const [activeUsers, collections, alreadySentIds] = await Promise.all([
-    store.getActiveUsers(),
-    store.getCollectionsBetween(window.from, window.to),
-    store.getAlreadySentLiveUserIds(targetDate),
-  ]);
+  const [activeUsers, collections, alreadySentIds, overrides, bankHolidays] =
+    await Promise.all([
+      store.getActiveUsers(),
+      store.getCollectionsBetween(window.from, window.to),
+      store.getAlreadySentLiveUserIds(targetDate),
+      store.getHolidayOverrides(),
+      // Reminders must still go out when GOV.UK is down.
+      (deps.fetchBankHolidaysFn ?? fetchUkBankHolidays)().catch((error) => {
+        console.warn({
+          msg: "Unable to fetch bank holidays; sending reminders without them",
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return [] as BankHolidayEvent[];
+      }),
+    ]);
 
   const collectionsByAddress = new Map<string, DatedCollection[]>();
   for (const col of collections) {
@@ -221,7 +259,11 @@ export async function sendReminders(
     failed: 0,
     skippedAlreadySent: 0,
     movedNotices: 0,
+    unsureNotices: 0,
   };
+
+  /** Councils that block automated checks, so their dates are typed in. */
+  const manualCouncils = new Set<string>();
 
   for (const user of activeUsers) {
     const resolvedSlug =
@@ -238,6 +280,12 @@ export async function sendReminders(
         houseNumber: user.houseNumber,
       });
 
+    const readFromCouncil =
+      findCouncilBySlug(resolvedSlug)?.providerMode !== "recurrence";
+    if (!readFromCouncil) {
+      manualCouncils.add(resolvedSlug);
+    }
+
     const plan = planForTomorrow({
       collections: collectionsByAddress.get(addrKey) ?? [],
       tomorrow: targetDate,
@@ -251,6 +299,16 @@ export async function sendReminders(
     if (plan.binTypes.length === 0) {
       summary.movedNotices += 1;
     }
+    const isUnsure = plan.binTypes.length > 0 && isDateUnsure({
+      date: targetDate,
+      binTypes: plan.binTypes,
+      readFromCouncil,
+      overrides: overrides.filter((o) => o.councilSlug === resolvedSlug),
+      bankHolidays,
+    });
+    if (isUnsure) {
+      summary.unsureNotices += 1;
+    }
 
     if (alreadySentIds.has(user.id)) {
       summary.skippedAlreadySent += 1;
@@ -260,6 +318,7 @@ export async function sendReminders(
     const reportToken = generateToken();
     const { message, segments } = formatReminderSms({
       ...plan,
+      isUnsure,
       dateStr: targetDate,
       councilSlug: resolvedSlug,
       reportToken,
@@ -363,6 +422,20 @@ export async function sendReminders(
         { name: "Failed", value: String(summary.failed), inline: true },
       ],
     }).catch(() => {});
+  }
+
+  const manualCheckReason = getManualCheckReason(
+    getUkDateString(now),
+    bankHolidays
+  );
+  if (manualCheckReason) {
+    for (const councilSlug of manualCouncils) {
+      await alertFn({
+        title: `Check bin dates by hand: ${councilSlug}`,
+        summary: `${manualCheckReason}. This council blocks automated checks. Look up each address on its site and fix any differences in /admin.`,
+        url: getCouncilCheckUrl(councilSlug) ?? undefined,
+      }).catch(() => {});
+    }
   }
 
   return summary;

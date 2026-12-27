@@ -67,6 +67,9 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 
 - `lib/reminders/movedCollections.ts` compares the dates with the address's usual weekday and decides what to text about tomorrow: the normal reminder, one flagged "not the usual Fri", one naming bins that moved, or "No collection tomorrow" with the real date.
 - A "No collection tomorrow" text is logged under tomorrow's date with `bin_count` 0. Never log it under the real date: the one-text-per-date rule would then block the real reminder.
+- **Never state a date nobody has confirmed.** `lib/schedules/unsureDates.ts` spots them, and the text says the date "may change for the bank holiday" with the council link.
+- An override with `verified_at` null is unconfirmed. Use it when a council gives a range ("Tue 29 Dec to Sat 2 Jan"): dates stay put and the text says they may change. Confirm it only from the council's address checker, not from its general notice. In Dec 2026 we stored the first day of a range as fact and Boston was nearly told the wrong day.
+- Overrides cover a whole council. If homes there move to different days, this cannot express it.
 - Texts link to the council's checker through `/c/<slug>`, which redirects to `checkUrl` in `councilFacts.ts`. Council addresses are too long to put in a text. Keep `checkUrl` a page that works all year.
 - Keep the wording in `sampleReminder.ts` the same as the real text (a test checks this).
 
@@ -127,4 +130,6 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 - Vercel's Hobby plan allows 100 deployments a day across every project on the account, and every push to a branch uses one. Once it is used up, nothing reaches production for up to 24 hours. Batch commits before pushing. `docs/*` and `dependabot/*` branches skip previews (`git.deploymentEnabled` in `next-app/vercel.json`): rely on CI for them, and use another branch name for anything that needs a preview.
 - Vercel only applies changed environment variables to a new deployment. After changing one, redeploy.
 - The Gemini triage model comes from the `GEMINI_MODEL` repo variable, falling back to the default in both `.github/workflows/ai-issue-triage.yml` and `.github/scripts/gemini-triage.mjs`. Update both. Google retires models, so check the model still exists when triage fails with a 404.
-- `BostonBoroughCouncil` and `RochdaleCouncil` are blocked by WAF/bot checks and disabled in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Both use deterministic recurrence rules and holiday overrides instead.
+- `BostonBoroughCouncil` and `RochdaleCouncil` are blocked by WAF/bot checks and disabled in both the TypeScript provider and the Python worker (`BLOCKED_MODULES`). Both use deterministic recurrence rules and holiday overrides instead. Nothing checks those dates automatically, so the reminder cron posts a Discord alert to check them by hand on the 1st of each month and 3 days before each bank holiday (`lib/schedules/manualCheck.ts`).
+- Retested on 27 Dec 2026: Boston answers a plain request with a Cloudflare challenge (403). The library's Boston scraper gets past it by imitating Chrome. Do not enable it: we do not disguise ourselves to get round a council's bot check. The fix is permission or a data feed.
+- `/r/<token>` asks "Are these dates right?". "No" files a report and alerts Discord. "Yes" is saved in `feedback_reports` as `dates_confirmed`, already resolved.
