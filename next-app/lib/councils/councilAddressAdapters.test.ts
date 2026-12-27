@@ -5,10 +5,15 @@ import {
   isBlockedCouncilAddressAdapter,
   lookupCouncilAddresses,
 } from "./councilAddressAdapters";
+import { fetchMoleValleyProperties } from "./moleValleyFeed";
+
+jest.mock("./moleValleyFeed", () => ({
+  fetchMoleValleyProperties: jest.fn(),
+}));
 
 describe("councilAddressAdapters", () => {
-  it("recognizes all 6 supported free council slugs", () => {
-    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(6);
+  it("recognizes all 7 supported free council slugs", () => {
+    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(7);
     for (const slug of FREE_ADDRESS_ADAPTER_SLUGS) {
       expect(hasFreeCouncilAddressAdapter(slug)).toBe(true);
       expect(isBlockedCouncilAddressAdapter(slug)).toBe(false);
@@ -336,6 +341,48 @@ describe("councilAddressAdapters", () => {
         street: "HIGH STREET",
         city: "Leicester",
         postcode: "LE1 2NA",
+      },
+    ]);
+  });
+
+  it("mole-valley lists houses and flats, but not businesses without collections", async () => {
+    jest.mocked(fetchMoleValleyProperties).mockResolvedValueOnce([
+      {
+        uprn: "100000000002",
+        address: "Flat 5, Lawster House, 140 South Street, Dorking, RH4 1AA",
+        html: "<p>Next collection - </p>",
+      },
+      {
+        uprn: "100000000001",
+        address: "9 South Street, Dorking, RH4 1AA",
+        html: "<p>Next collection - </p>",
+      },
+      {
+        uprn: "100000000003",
+        address: "Some Shop, 11 South Street, Dorking, RH4 1AA",
+        html: "<h2>Bins and Recycling</h2>",
+      },
+    ]);
+
+    const res = await lookupCouncilAddresses("mole-valley", "rh41aa");
+
+    expect(fetchMoleValleyProperties).toHaveBeenCalledWith("RH4 1AA");
+    expect(res).toEqual([
+      {
+        uprn: "100000000001",
+        address: "9 South Street, Dorking, RH4 1AA",
+        houseNumber: "9",
+        street: "South Street",
+        city: "Dorking",
+        postcode: "RH4 1AA",
+      },
+      {
+        uprn: "100000000002",
+        address: "Flat 5, Lawster House, 140 South Street, Dorking, RH4 1AA",
+        houseNumber: "Flat 5, Lawster House, 140",
+        street: "South Street",
+        city: "Dorking",
+        postcode: "RH4 1AA",
       },
     ]);
   });

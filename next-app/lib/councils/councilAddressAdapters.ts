@@ -1,4 +1,5 @@
 import { normalizeUkPostcode, stripInvisibleChars } from "../normalize";
+import { fetchMoleValleyProperties } from "./moleValleyFeed";
 
 export interface CouncilAddressCandidate {
   uprn: string;
@@ -12,6 +13,7 @@ export interface CouncilAddressCandidate {
 export const FREE_ADDRESS_ADAPTER_SLUGS = [
   "city-of-bristol",
   "leicester",
+  "mole-valley",
   "north-lincolnshire",
   "north-northamptonshire",
   "pembrokeshire",
@@ -594,6 +596,23 @@ async function fetchLeicesterAddresses(
   return dedupeAndSortCandidates(candidates);
 }
 
+async function fetchMoleValleyAddresses(
+  normalizedPostcode: string
+): Promise<CouncilAddressCandidate[]> {
+  const properties = await fetchMoleValleyProperties(normalizedPostcode);
+  // Shops and offices are listed too, without dates. Picking one would activate
+  // a sign-up that every sync then fails on.
+  const collected = properties.filter((p) => p.html.includes("Next collection"));
+  return dedupeAndSortCandidates(
+    collected.map(({ uprn, address }) => ({
+      uprn,
+      address,
+      ...parseCommaAddressParts(address, normalizedPostcode),
+      postcode: normalizedPostcode,
+    }))
+  );
+}
+
 export async function lookupCouncilAddresses(
   councilSlug: string,
   rawPostcode: string,
@@ -611,6 +630,8 @@ export async function lookupCouncilAddresses(
       return fetchBristolAddresses(normalizedPostcode, fetchImpl);
     case "leicester":
       return fetchLeicesterAddresses(normalizedPostcode, fetchImpl);
+    case "mole-valley":
+      return fetchMoleValleyAddresses(normalizedPostcode);
     case "north-lincolnshire":
       return fetchNorthLincolnshireAddresses(normalizedPostcode, fetchImpl);
     case "north-northamptonshire":

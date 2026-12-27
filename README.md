@@ -6,7 +6,7 @@ Bin Day tells UK residents exactly which bin(s) to put out the evening before co
 
 Next.js 15 · React 19 · TypeScript · Supabase Postgres (Drizzle) · Python (`uk-bin-collection`, Selenium) · GitHub Actions · Vercel Cron · Gemini API · Jest
 
-**Status (Dec 2026):** live in production, texting real households across 13 councils the evening before collection, with schedule syncs twice a day.
+**Status (Dec 2026):** live in production, texting real households across 14 councils the evening before collection, with schedule syncs twice a day.
 
 **Who can sign up:** everyone in the UK, whatever their council. If we can already get the bin dates, texts start automatically. If not, the sign-up is saved and we work on that council, then switch the texts on.
 

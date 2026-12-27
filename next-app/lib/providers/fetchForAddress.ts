@@ -1,5 +1,6 @@
 import { fetchCamdenCollections } from "./camdenApiProvider";
 import { fetchIcsCollections } from "./icsProvider";
+import { fetchMoleValleyCollections } from "./moleValleyProvider";
 import { fetchRecurrenceCollections } from "./recurrenceProvider";
 import type { NormalizedCollection, ProviderInput } from "./types";
 import { fetchViaUkBinCollection } from "./ukBinCollectionProvider";
@@ -69,6 +70,13 @@ export async function fetchForAddress(
               postcode: input.postcode,
               houseNumber: input.houseNumber,
               street: input.street,
+              uprn: input.uprn,
+              fromDate: input.fromDate,
+            });
+          }
+          if (council.councilSlug === "mole-valley") {
+            return fetchMoleValleyCollections({
+              postcode: input.postcode,
               uprn: input.uprn,
               fromDate: input.fromDate,
             });
