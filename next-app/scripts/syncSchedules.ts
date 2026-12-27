@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -8,6 +8,7 @@ import {
   usersTable,
 } from "../db/schema";
 import { postToAlertsChannel } from "../functions/discord/postToAlertsChannel";
+import { getCouncilCheckUrl } from "../lib/councils/councilCheckLink";
 import {
   findCouncilByLegacyWebsite,
   findCouncilBySlug,
@@ -91,7 +92,10 @@ async function runSync(includeInactive: boolean): Promise<number> {
     });
   }
 
-  const holidayOverrides = await db.select().from(holidayOverridesTable);
+  const holidayOverrides = await db
+    .select()
+    .from(holidayOverridesTable)
+    .where(isNotNull(holidayOverridesTable.verifiedAt));
   const unconfirmedHolidays: Array<{
     councilSlug: string;
     holiday: BankHolidayEvent;
@@ -541,6 +545,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
       await postToAlertsChannel({
         title: "Upcoming Bank Holiday Check Needed",
         summary: `Confirm ${alert.councilSlug} bin schedule for ${alert.holiday.title} (${alert.holiday.date}).`,
+        url: getCouncilCheckUrl(alert.councilSlug) ?? undefined,
         fields: [
           { name: "Council", value: alert.councilSlug, inline: true },
           { name: "Holiday", value: alert.holiday.date, inline: true },

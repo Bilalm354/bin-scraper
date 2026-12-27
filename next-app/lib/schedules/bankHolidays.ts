@@ -24,6 +24,7 @@ export async function fetchUkBankHolidays(
 
   const response = await fetch(GOV_UK_BANK_HOLIDAYS_URL, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {

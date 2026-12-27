@@ -103,6 +103,7 @@ describe("sendReminders", () => {
           },
         ];
       },
+      getHolidayOverrides: async () => [],
       getAlreadySentLiveUserIds: async () => new Set([3]),
       reserveNotificationLog: async (row) => {
         events.push(`reserve:${row.userId}:${row.status}`);
@@ -150,6 +151,7 @@ describe("sendReminders", () => {
       now: new Date("2026-12-13T18:30:00Z"),
       store,
       sendSmsFn,
+      fetchBankHolidaysFn: async () => [],
       alertFn: async ({ title, summary: s }) => {
         alerts.push({ title, summary: s });
         return { sent: true };
@@ -168,6 +170,7 @@ describe("sendReminders", () => {
       failed: 1,
       skippedAlreadySent: 2,
       movedNotices: 0,
+      unsureNotices: 0,
     });
 
     expect(events).toEqual([
@@ -216,6 +219,7 @@ describe("sendReminders", () => {
           binTypes: ["Food Bins"],
         })),
       // Same rule as the database: one live text per user and date.
+      getHolidayOverrides: async () => [],
       getAlreadySentLiveUserIds: async (date) =>
         new Set(logs.filter((l) => l.collectionDate === date).map((l) => l.userId)),
       reserveNotificationLog: async (row) => ({ id: logs.push(row) }),
@@ -227,7 +231,12 @@ describe("sendReminders", () => {
       encoding: "GSM-7" as const,
     }));
     const run = (day: string) =>
-      sendReminders({ now: new Date(`${day}T18:30:00Z`), store, sendSmsFn });
+      sendReminders({
+        now: new Date(`${day}T18:30:00Z`),
+        store,
+        sendSmsFn,
+        fetchBankHolidaysFn: async () => [],
+      });
 
     expect(await run("2026-12-29")).toMatchObject({ sent: 1, movedNotices: 1 });
     expect(await run("2026-12-29")).toMatchObject({ sent: 0, skippedAlreadySent: 1 });
@@ -240,5 +249,69 @@ describe("sendReminders", () => {
     ]);
     expect(logs[0].message).toContain("No collection tomorrow (Wed 30 Dec)");
     expect(logs[1].message).toContain("Tomorrow (Sat 2 Jan, not the usual Wed)");
+  });
+
+  describe("bank holidays for a council we cannot read", () => {
+    const run = async (
+      now: string,
+      fetchBankHolidaysFn = async () => [
+        { title: "Easter Monday", date: "2027-03-29" },
+      ]
+    ) => {
+      const sendSmsFn = jest.fn(async () => ({
+        status: "sent" as const,
+        segments: 1,
+        encoding: "GSM-7" as const,
+      }));
+      const alertFn = jest.fn(async () => ({ sent: true }));
+      const summary = await sendReminders({
+        now: new Date(now),
+        sendSmsFn,
+        alertFn,
+        fetchBankHolidaysFn,
+        store: {
+          getActiveUsers: async () => [makeUsers()[0]],
+          getCollectionsBetween: async () => [
+            {
+              addressKey: "boston:sw1a1aa:1",
+              collectionDate: "2027-03-29",
+              binTypes: ["Food Waste Caddy"],
+            },
+          ],
+          getHolidayOverrides: async () => [],
+          getAlreadySentLiveUserIds: async () => new Set(),
+          reserveNotificationLog: async () => ({ id: 1 }),
+          finalizeNotificationLog: async () => {},
+        },
+      });
+      return { summary, alertFn, texts: JSON.stringify(sendSmsFn.mock.calls) };
+    };
+
+    it("says the date may change when nobody has confirmed it", async () => {
+      const { summary, texts } = await run("2027-03-28T17:30:00Z");
+      expect(summary).toMatchObject({ sent: 1, unsureNotices: 1 });
+      expect(texts).toContain("may change for the bank holiday");
+    });
+
+    it("asks us to check by hand three days before", async () => {
+      const { summary, alertFn } = await run("2027-03-26T18:30:00Z");
+      expect(summary.targeted).toBe(0);
+      expect(alertFn).toHaveBeenCalledTimes(1);
+      expect(alertFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Check bin dates by hand: boston",
+          url: "https://www.boston.gov.uk/findwastecollections",
+        })
+      );
+    });
+
+    it("still sends when the bank holiday list is unavailable", async () => {
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const { summary } = await run("2027-03-28T17:30:00Z", async () => {
+        throw new Error("down");
+      });
+      expect(summary).toMatchObject({ sent: 1, unsureNotices: 0 });
+      warn.mockRestore();
+    });
   });
 });

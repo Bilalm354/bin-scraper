@@ -162,6 +162,7 @@ export async function createHolidayOverrideAction(input: {
   revisedDate: string;
   binType?: string;
   reason?: string;
+  isConfirmed: boolean;
 }) {
   await requireAdminSession();
   await db.insert(holidayOverridesTable).values({
@@ -170,7 +171,7 @@ export async function createHolidayOverrideAction(input: {
     revisedDate: input.revisedDate.trim(),
     binType: input.binType?.trim() || null,
     reason: input.reason?.trim() || null,
-    verifiedAt: new Date(),
+    verifiedAt: input.isConfirmed ? new Date() : null,
   });
   revalidatePath("/admin");
 }

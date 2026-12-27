@@ -56,6 +56,7 @@ function cleanBinNames(binTypes: string[]): string[] {
  * - Normal day: tomorrow's bins.
  * - `usualWeekday`: tomorrow's bins, flagged as not the usual day.
  * - `moved` with bins tomorrow: tomorrow's bins, then the ones that moved.
+ * - `isUnsure`: tomorrow's bins, saying a bank holiday may change the date.
  * - `moved` with none tomorrow: says so and gives the real date.
  */
 export function formatReminderSms({
@@ -63,11 +64,14 @@ export function formatReminderSms({
   binTypes,
   usualWeekday,
   moved,
+  isUnsure = false,
   councilSlug,
   reportToken,
   appBaseUrl = "https://binday.org",
 }: TomorrowPlan & {
   dateStr: string;
+  /** Nobody has confirmed this date, so do not state it as fact. */
+  isUnsure?: boolean;
   /** Adds the link to the council's own checker, when we have one. */
   councilSlug?: string | null;
   reportToken: string;
@@ -87,7 +91,9 @@ export function formatReminderSms({
 
   let prefix = `Bin Day: Tomorrow (${shortDate}) - `;
   let suffix = links;
-  if (isMovedOnly) {
+  if (isUnsure) {
+    prefix = `Bin Day: Your collection tomorrow (${shortDate}) may change for the bank holiday. Please check - `;
+  } else if (isMovedOnly) {
     prefix = `Bin Day: No collection tomorrow (${shortDate}). Next is ${movedDate} - `;
     suffix = `. We'll text you the night before.${links}`;
   } else if (usualWeekday !== undefined) {

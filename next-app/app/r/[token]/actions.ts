@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  confirmPortalDates,
   eraseUserFromPortal,
   submitPortalFeedback,
   updatePortalSubscription,
@@ -18,6 +19,10 @@ export async function reportInaccurateReminder(input: {
     revalidatePath(`/r/${input.token}`);
   }
   return result;
+}
+
+export async function confirmDates(input: { token: string }) {
+  return confirmPortalDates(input);
 }
 
 export async function toggleSubscription(input: {

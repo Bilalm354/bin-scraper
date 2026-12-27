@@ -1,4 +1,5 @@
 import {
+  confirmPortalDates,
   eraseUserFromPortal,
   loadPortalView,
   submitPortalFeedback,
@@ -157,6 +158,23 @@ describe("reminder portal service", () => {
     expect(issuePayloads[0].body).not.toContain("07700900123");
     expect(issuePayloads[0].body).toContain("[REDACTED_PHONE]");
     expect(alerts).toEqual(["Inaccurate Reminder Reported"]);
+  });
+
+  it("saves a yes to the dates question as already resolved", async () => {
+    const store = makeMockStore();
+    expect(await confirmPortalDates({ token: "valid-tok" }, store)).toEqual({
+      ok: true,
+    });
+    expect(store.insertedReports).toEqual([
+      expect.objectContaining({
+        userId: 99,
+        category: "dates_confirmed",
+        resolvedAt: expect.any(Date),
+      }),
+    ]);
+    expect(await confirmPortalDates({ token: "nope" }, store)).toMatchObject({
+      ok: false,
+    });
   });
 
   it("toggles subscription and deletes user data cleanly", async () => {
