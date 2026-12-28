@@ -1,3 +1,4 @@
+import { fetchBristolCollections } from "./bristolProvider";
 import { fetchCamdenCollections } from "./camdenApiProvider";
 import { fetchIcsCollections } from "./icsProvider";
 import { fetchMoleValleyCollections } from "./moleValleyProvider";
@@ -70,6 +71,12 @@ export async function fetchForAddress(
               postcode: input.postcode,
               houseNumber: input.houseNumber,
               street: input.street,
+              uprn: input.uprn,
+              fromDate: input.fromDate,
+            });
+          }
+          if (council.councilSlug === "city-of-bristol") {
+            return fetchBristolCollections({
               uprn: input.uprn,
               fromDate: input.fromDate,
             });

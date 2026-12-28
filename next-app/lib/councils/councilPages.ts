@@ -31,11 +31,11 @@ export const COUNCIL_PAGES: CouncilPage[] = [
     place: "Bristol",
     council: "Bristol City Council",
     bins: [
-      "General waste",
+      "Black wheelie bin",
       "Black recycling box",
-      "Blue bag",
-      "Red bag",
-      "Food waste bin",
+      "Blue recycling bag",
+      "Red recycling bag",
+      "Brown food waste bin",
     ],
   },
   {
