@@ -780,10 +780,10 @@
     "@eslint/core" "^0.12.0"
     levn "^0.4.1"
 
-"@hookform/resolvers@^5.2.2":
-  version "5.9.2"
-  resolved "https://registry.yarnpkg.com/@hookform/resolvers/-/resolvers-5.9.2.tgz#e28d076f3b690d3d90d8f522aed21aa7aefd7238"
-  integrity sha512-RtjTnZqsC38s4NKp2XO3fD8IA5uyN4tB7McQ5C6uiMPcV+WWO8F+wVa3e+BXUpH2ScgxghAlwFRMVqjT9WChAQ==
+"@hookform/resolvers@^7.0.24":
+  version "7.0.40"
+  resolved "https://registry.yarnpkg.com/@hookform/resolvers/-/resolvers-7.0.40.tgz#c3d04d82f57032a3be3732f621dbcfaa93290818"
+  integrity sha512-kogsTLqkVv3ZxPx8g2yYg3foGGCe3QtooSHqIJyrBoYEst4G/Giq9I/bAsRZ8i3sCSkETyHZMRcKq1naN3WYbQ==
   dependencies:
     "@standard-schema/utils" "^0.3.0"
 
@@ -2399,10 +2399,10 @@ doctrine@^2.1.0:
   dependencies:
     esutils "^2.0.2"
 
-dotenv@^16.4.7:
-  version "16.4.7"
-  resolved "https://registry.npmjs.org/dotenv/-/dotenv-16.4.7.tgz"
-  integrity sha512-47qPchRCykZC03FhkYAhrvwU4xDBFIj1QPqaarj6mdM/hgUzfPHcpkHJOn3mJAufFeeAxAzeGsr5X0M4k6fLZQ==
+dotenv@^18.0.10:
+  version "18.0.10"
+  resolved "https://registry.yarnpkg.com/dotenv/-/dotenv-18.0.10.tgz#4171e67ba539a3d1513d7cbc51b8124e60714d28"
+  integrity sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==
 
 drizzle-kit@^0.31.11:
   version "0.31.11"
@@ -4173,11 +4173,6 @@ lru-cache@^5.1.1:
   integrity sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==
   dependencies:
     yallist "^3.0.2"
-
-lucide-react@^0.476.0:
-  version "0.476.0"
-  resolved "https://registry.npmjs.org/lucide-react/-/lucide-react-0.476.0.tgz"
-  integrity sha512-x6cLTk8gahdUPje0hSgLN1/MgiJH+Xl90Xoxy9bkPAsMPOUiyRSKR4JCDPGVCEpyqnZXH3exFWNItcvra9WzUQ==
 
 make-dir@^4.0.0:
   version "4.0.0"

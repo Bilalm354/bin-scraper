@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { redactQueryErrors } from "./redactQueryErrors";
 import * as schema from "./schema";
 
-config({ path: ".env" });
+config({ path: ".env", quiet: true });
 
 let _client: ReturnType<typeof postgres> | null = null;
 let _db: PostgresJsDatabase<typeof schema> | null = null;
