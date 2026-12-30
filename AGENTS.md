@@ -89,6 +89,7 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 
 - `holiday_overrides` apply to every council (`lib/schedules/applyHolidayOverrides.ts`). For scraped councils a date only moves while it is still on the address's usual weekday, because some councils already return the revised day. A scraped collection that lands on a bank holiday with no override raises an alert.
 - `YEARLESS_MODULES` in the Python worker lists councils whose dates have no year. The library stamps the current one, so January dates need rolling forward in December.
+- `FORTNIGHT_ROLLING_MODULES` is for South Oxfordshire. The library adds fortnights to dates that look past, which gives wrong dates around Christmas. The worker works out the year from the weekday, and drops festive dates the council did not state.
 
 ### How the sync is started
 
