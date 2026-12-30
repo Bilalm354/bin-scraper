@@ -12,7 +12,7 @@ import datetime as dt
 import io
 import json
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 BLOCKED_MODULES = {"BostonBoroughCouncil", "RochdaleCouncil"}
 
@@ -21,6 +21,12 @@ BLOCKED_MODULES = {"BostonBoroughCouncil", "RochdaleCouncil"}
 YEARLESS_MODULES = {"WestSuffolkCouncil"}
 YEAR_ROLLOVER_DAYS = 180
 
+# Also yearless, but the library adds fortnights to any date that looks past, so
+# "Tuesday 5 January" read in December becomes Monday 4 January. Its output is
+# already wrong by then, so the year is corrected while it reads the page.
+FORTNIGHT_ROLLING_MODULES = {"SouthOxfordshireCouncil"}
+FORTNIGHT_DAYS = 14
+
 
 def roll_past_year_forward(iso_date: str, today: str) -> str:
     """Move a date that is over half a year old to the same day next year."""
@@ -28,6 +34,67 @@ def roll_past_year_forward(iso_date: str, today: str) -> str:
     if (dt.date.fromisoformat(today) - value).days <= YEAR_ROLLOVER_DAYS:
         return iso_date
     return value.replace(year=value.year + 1).isoformat()
+
+
+def weekday_year_datetime(stated: Set[dt.date]) -> type:
+    """A datetime that picks the year in which a date falls on its stated weekday.
+
+    Every date read this way is added to `stated`.
+    """
+
+    class WeekdayYearDatetime(dt.datetime):
+        @classmethod
+        def strptime(cls, value: str, fmt: str) -> dt.datetime:
+            parsed = dt.datetime.strptime(value, fmt)
+            if "%A" not in fmt:
+                return parsed
+            weekday = value.split()[0].lower()
+            for year in (parsed.year, parsed.year + 1, parsed.year - 1):
+                candidate = parsed.replace(year=year)
+                if candidate.strftime("%A").lower() == weekday:
+                    stated.add(candidate.date())
+                    return candidate
+            raise ValueError("No nearby year matches the stated weekday")
+
+    return WeekdayYearDatetime
+
+
+def is_festive(value: dt.date) -> bool:
+    """Same dates as `isFestivePeriod` in validateSchedule.ts."""
+    return (value.month, value.day) >= (12, 18) or (value.month, value.day) <= (1, 16)
+
+
+def is_festive_guess(value: dt.date, stated: Set[dt.date]) -> bool:
+    """True for a date the library worked out by adding fortnights to a past one
+    around Christmas, when collections do not keep to a fortnight."""
+    if value in stated:
+        return False
+    return is_festive(value) or any(
+        is_festive(s) and s < value and (value - s).days % FORTNIGHT_DAYS == 0
+        for s in stated
+    )
+
+
+def run_with_stated_years(council_module: Any, run: Callable[[], Any]) -> Any:
+    """Run the library with the year fix, and drop dates the council never gave."""
+    stated: Set[dt.date] = set()
+    original = council_module.datetime
+    council_module.datetime = weekday_year_datetime(stated)
+    try:
+        raw = run()
+    finally:
+        council_module.datetime = original
+
+    payload = json.loads(raw) if isinstance(raw, str) else raw
+    payload["bins"] = [
+        entry
+        for entry in payload["bins"]
+        if not is_festive_guess(
+            dt.date.fromisoformat(parse_collection_date(entry["collectionDate"])),
+            stated,
+        )
+    ]
+    return payload
 
 
 def parse_collection_date(raw: str) -> str:
@@ -88,6 +155,7 @@ def invoke_ukbcd(
 ) -> Any:
     from uk_bin_collection.uk_bin_collection.collect_data import (
         UKBinCollectionApp,
+        import_council_module,
     )
 
     cli_args: List[str] = [module, url]
@@ -110,6 +178,8 @@ def invoke_ukbcd(
     # Prevent third-party print() statements from polluting stdout JSON or leaking PII
     captured = io.StringIO()
     with contextlib.redirect_stdout(captured):
+        if module in FORTNIGHT_ROLLING_MODULES:
+            return run_with_stated_years(import_council_module(module), app.run)
         return app.run()
 
 

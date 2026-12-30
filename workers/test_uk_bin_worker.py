@@ -1,11 +1,35 @@
+import datetime as dt
 import json
 import os
 import sys
+import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 
 import uk_bin_worker  # noqa: E402
+
+
+def run_fortnight_library(page_dates, today):
+    """Reads dates the way the pinned library does for South Oxfordshire."""
+    council_module = types.SimpleNamespace(datetime=dt.datetime)
+
+    def library():
+        bins = []
+        for raw in page_dates:
+            bin_date = council_module.datetime.strptime(
+                f"{raw} {today.year}", "%A %d %B - %Y"
+            ).date()
+            while bin_date < today:
+                bin_date += dt.timedelta(days=14)
+            bins.append(
+                {"type": "Food bin", "collectionDate": bin_date.strftime("%d/%m/%Y")}
+            )
+        return json.dumps({"bins": bins})
+
+    res = uk_bin_worker.run_with_stated_years(council_module, library)
+    assert council_module.datetime is dt.datetime
+    return [b["collectionDate"] for b in res["bins"]]
 
 
 class UkBinWorkerTests(unittest.TestCase):
@@ -106,6 +130,39 @@ class UkBinWorkerTests(unittest.TestCase):
             runner=lambda **_kw: raw,
         )
         self.assertEqual(res["collections"], [])
+
+    def test_south_oxfordshire_january_date_is_not_moved_a_day_early(self) -> None:
+        # The library alone gives 04/01/2027 and 12/01/2027.
+        self.assertEqual(
+            run_fortnight_library(
+                ["Tuesday 29 December -", "Tuesday 5 January -"], dt.date(2026, 12, 30)
+            ),
+            ["05/01/2027"],
+        )
+
+    def test_south_oxfordshire_december_date_stays_past_in_january(self) -> None:
+        self.assertEqual(
+            run_fortnight_library(
+                ["Tuesday 29 December -", "Tuesday 5 January -"], dt.date(2027, 1, 1)
+            ),
+            ["05/01/2027"],
+        )
+
+    def test_south_oxfordshire_drops_guesses_made_from_a_festive_date(self) -> None:
+        self.assertEqual(
+            run_fortnight_library(
+                ["Monday 11 January -", "Saturday 16 January -"], dt.date(2027, 1, 12)
+            ),
+            ["16/01/2027"],
+        )
+
+    def test_south_oxfordshire_still_rolls_forward_in_a_normal_fortnight(self) -> None:
+        self.assertEqual(
+            run_fortnight_library(
+                ["Friday 5 March -", "Friday 12 March -"], dt.date(2027, 3, 8)
+            ),
+            ["19/03/2027", "12/03/2027"],
+        )
 
     def test_returns_structured_error_on_exception(self) -> None:
         def failing_runner(**_kwargs):
