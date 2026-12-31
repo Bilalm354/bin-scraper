@@ -11,11 +11,11 @@ const statsWith = (councils: number) => ({
 });
 
 describe("GET /api/stats", () => {
-  it("returns the council count and nothing else", async () => {
+  it("returns the council and reminder counts and nothing else", async () => {
     mockStats.mockResolvedValue(statsWith(14));
     const res = await GET();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ councils: 14 });
+    expect(await res.json()).toEqual({ councils: 14, reminders: 40 });
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=3600");
   });
 

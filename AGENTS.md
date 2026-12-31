@@ -62,7 +62,7 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - Holiday changes and collection frequencies on those pages live in `next-app/lib/councils/councilFacts.ts`, copied by hand from the council's own site with its link and the date checked. They hide themselves after `showUntil`. They do not change any text: reminders use `holiday_overrides`.
 - "Tell a neighbour" (`components/ShareWithNeighbour.tsx`) is on the portal, the sign-up success screen and council pages. Keep it out of the SMS: we promise no marketing texts, and it adds segments. It must only share public pages, never a `/r/` link.
 - `lib/analytics/analyticsUrl.ts` removes `/r/` tokens before a visit is counted, and counts shared links under `/shared`.
-- `/api/stats` returns the live council count, cached for an hour. The owner's portfolio (`Bilalm354/portfolio-4`) reads it, so keep the `councils` field. Never add anything that is not already public on the homepage.
+- `/api/stats` returns the live council count and the number of reminder texts sent, cached for an hour. The owner's portfolio (`Bilalm354/portfolio-4`) reads it, so keep the `councils` and `reminders` fields. Never add anything that is not already public on the homepage.
 
 ## Reminder texts
 
