@@ -39,7 +39,7 @@ flowchart LR
   - `SMS_MODE` defaults to `dry-run` (never calls Voodoo SMS).
   - `test` mode enforces an explicit `SMS_TEST_ALLOWLIST` (blocking any other number before HTTP dispatch).
   - `live` mode adds a defense-in-depth `NODE_ENV === "production"` interlock and database unique index (`notification_logs_live_sent_unique`) preventing duplicate sends.
-- **Multi-Council Lookup (`348` UK local authorities in the registry, `13` live with real households so far):**
+- **Multi-Council Lookup (`348` UK local authorities in the registry, `14` live with real households so far):**
   - Resolves UK postcodes via `postcodes.io` (ONS LAD code + name fallback), with optional **Ordnance Survey Places API** (`OS_PLACES_API_KEY`) for 1-click sign-up address selection and automatic UPRN enrichment.
   - Uses direct JSON APIs (Camden) and pure-TS `.ics` parsing where available, a pinned Python worker (`workers/uk_bin_worker.py` paired with a `selenium/standalone-chrome` service container in GitHub Actions for JS-heavy councils like St Helens and Croydon), and a deterministic calendar **Recurrence Engine + Holiday Overrides** for Cloudflare Turnstile-protected councils like **Boston Borough Council** (never bypassing CAPTCHAs).
 - **Proactive Accuracy & Self-Healing Loop:**
