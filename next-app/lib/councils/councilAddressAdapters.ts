@@ -11,6 +11,7 @@ export interface CouncilAddressCandidate {
 }
 
 export const FREE_ADDRESS_ADAPTER_SLUGS = [
+  "braintree",
   "city-of-bristol",
   "leicester",
   "mole-valley",
@@ -613,6 +614,75 @@ async function fetchMoleValleyAddresses(
   );
 }
 
+const BRAINTREE_FORM_URL = "https://www.braintree.gov.uk/xfp/form/554";
+const BRAINTREE_PAGE_ID = "5730";
+const BRAINTREE_QUESTION = "qe15dda0155d237d1ea161004d1839e3369ed4831";
+
+/**
+ * The council's "Find your bin collection day" form. Sending the postcode
+ * without an address makes it answer with the list of addresses to pick from,
+ * and each option's value is the UPRN the dates are looked up with.
+ */
+async function fetchBraintreeAddresses(
+  normalizedPostcode: string,
+  fetchImpl: typeof fetch
+): Promise<CouncilAddressCandidate[]> {
+  const form = await fetchImpl(BRAINTREE_FORM_URL, {
+    signal: getTimeoutSignal(),
+  });
+  if (!form.ok) {
+    throw new Error(`Braintree form failed with HTTP ${form.status}`);
+  }
+  const tokenInput = /<input\b[^>]*\bname="__token"[^>]*>/i.exec(
+    await form.text()
+  )?.[0];
+  const token = tokenInput && /\bvalue="([^"]+)"/i.exec(tokenInput)?.[1];
+  if (!token) throw new Error("Braintree form has changed: no form token");
+
+  const res = await fetchImpl(BRAINTREE_FORM_URL, {
+    method: "POST",
+    headers: {
+      Cookie: form.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    },
+    body: new URLSearchParams({
+      __token: decodeHtmlEntities(token),
+      page: BRAINTREE_PAGE_ID,
+      locale: "en_GB",
+      [`${BRAINTREE_QUESTION}_0_0`]: normalizedPostcode,
+      next: "Next",
+    }),
+    signal: getTimeoutSignal(),
+  });
+  if (!res.ok) {
+    throw new Error(`Braintree lookup failed with HTTP ${res.status}`);
+  }
+
+  const select = new RegExp(
+    `<select\\b[^>]*\\bname="${BRAINTREE_QUESTION}_1_0"[^>]*>([\\s\\S]*?)</select>`,
+    "i"
+  ).exec(await res.text())?.[1];
+
+  const candidates: CouncilAddressCandidate[] = [];
+  for (const [, attributes, label] of (select ?? "").matchAll(
+    /<option\b([^>]*)>([^<]*)/gi
+  )) {
+    const uprn = /\bvalue="(\d+)"/i.exec(attributes)?.[1] ?? "";
+    // The first option is a "Select an address" placeholder.
+    if (!/[1-9]/.test(uprn)) continue;
+    const address = collapseSpaces(decodeHtmlEntities(label));
+    candidates.push({
+      uprn,
+      address,
+      ...parseCommaAddressParts(address, normalizedPostcode),
+      postcode: normalizedPostcode,
+    });
+  }
+  return dedupeAndSortCandidates(candidates);
+}
+
 export async function lookupCouncilAddresses(
   councilSlug: string,
   rawPostcode: string,
@@ -626,6 +696,8 @@ export async function lookupCouncilAddresses(
   const normalizedPostcode = normalizeUkPostcode(rawPostcode);
 
   switch (cleanSlug) {
+    case "braintree":
+      return fetchBraintreeAddresses(normalizedPostcode, fetchImpl);
     case "city-of-bristol":
       return fetchBristolAddresses(normalizedPostcode, fetchImpl);
     case "leicester":
