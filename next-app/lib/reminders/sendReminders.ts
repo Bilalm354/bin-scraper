@@ -30,6 +30,7 @@ import {
   planForTomorrow,
   type DatedCollection,
 } from "./movedCollections";
+import { logError } from "../errors/logError";
 
 /** Each text takes about a second, so send a few at once. */
 const SENDS_AT_ONCE = 3;
@@ -367,13 +368,9 @@ export async function sendReminders(
         return;
       }
       summary.failed += 1;
-      const errMsg =
-        reserveErr instanceof Error ? reserveErr.message : String(reserveErr);
-      console.error({
-        msg: "Failed reserving bin reminder log",
+      await logError("Failed reserving bin reminder log", reserveErr, {
         userId: user.id,
         collectionDate: targetDate,
-        error: errMsg,
       });
       return;
     }
@@ -390,11 +387,9 @@ export async function sendReminders(
       summary.failed += 1;
       outOfCredits ||= isOutOfCredits(error);
       const errMsg = error instanceof Error ? error.message : String(error);
-      console.error({
-        msg: "Failed sending bin reminder",
+      await logError("Failed sending bin reminder", error, {
         userId: user.id,
         collectionDate: targetDate,
-        error: errMsg,
       });
       await store
         .finalizeNotificationLog(reserved.id, {
@@ -414,15 +409,10 @@ export async function sendReminders(
         error: smsResult.status === "blocked" ? smsResult.reason ?? null : null,
       });
     } catch (finalizeErr) {
-      console.error({
-        msg: "SMS processed but failed finalizing notification log",
+      await logError("SMS processed but failed finalizing notification log", finalizeErr, {
         userId: user.id,
         collectionDate: targetDate,
         status: smsResult.status,
-        error:
-          finalizeErr instanceof Error
-            ? finalizeErr.message
-            : String(finalizeErr),
       });
     }
 

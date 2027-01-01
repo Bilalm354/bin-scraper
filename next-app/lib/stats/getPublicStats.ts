@@ -7,6 +7,7 @@ import {
   type WeeklyCount,
   type WeeklyMessageCount,
 } from "./publicStats";
+import { logError } from "../errors/logError";
 
 /**
  * Loads aggregate counts for the public homepage. Only counts leave the
@@ -61,10 +62,7 @@ export async function getPublicStats(): Promise<PublicStats | null> {
   try {
     return await cachedLoad();
   } catch (error) {
-    console.error(
-      "[public-stats] failed to load:",
-      error instanceof Error ? error.message : String(error),
-    );
+    await logError("Failed to load public stats", error);
     return null;
   }
 }

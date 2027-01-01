@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { checkSmsBalance } from "@/functions/smsBalance";
 import { isCronAuthorized } from "@/lib/cron/isCronAuthorized";
 import { sendReminders } from "@/lib/reminders/sendReminders";
+import { logError } from "@/lib/errors/logError";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,10 +20,7 @@ export async function GET(request: Request) {
   try {
     summary = await sendReminders({ isRetry: true });
   } catch (error) {
-    console.error({
-      msg: "Cron retry-reminders failed",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Cron retry-reminders failed", error);
   }
 
   const credits = await checkSmsBalance();

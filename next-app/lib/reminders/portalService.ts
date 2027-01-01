@@ -12,6 +12,7 @@ import { findCouncilByLegacyWebsite, findCouncilBySlug } from "../councils/resol
 import { getUkDateString } from "../date/ukDate";
 import { createOrUpdateIssue, redactPotentialPii } from "../github/createOrUpdateIssue";
 import { buildAddressKey, extractPostcodeOutcode, maskPhoneForDisplay, stripInvisibleChars } from "../normalize";
+import { logError } from "../errors/logError";
 
 export const FEEDBACK_CATEGORIES = [
   "wrong_day",
@@ -326,11 +327,7 @@ export async function submitPortalFeedback(
       await store.attachGithubIssueUrl(report.id, issueUrl).catch(() => {});
     }
   } catch (err) {
-    console.error({
-      msg: "Failed creating GitHub issue for inaccurate reminder report",
-      councilSlug,
-      error: err instanceof Error ? err.message : String(err),
-    });
+    await logError("Failed creating GitHub issue for inaccurate reminder report", err, { councilSlug });
   }
 
   await alertFn({

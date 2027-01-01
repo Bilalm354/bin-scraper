@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCronEnv } from "@/lib/env";
 import { sendReminders } from "@/lib/reminders/sendReminders";
+import { logError } from "@/lib/errors/logError";
 
 export const dynamic = "force-dynamic";
 /** The default is 10 seconds, which nine texts already used up. */
@@ -31,10 +32,7 @@ async function handleCron(request: Request) {
     const summary = await sendReminders();
     return NextResponse.json({ ok: true, summary });
   } catch (error) {
-    console.error({
-      msg: "Cron send-reminders failed",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Cron send-reminders failed", error);
     return NextResponse.json(
       { ok: false, error: "Failed processing reminders" },
       { status: 500 }

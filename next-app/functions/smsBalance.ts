@@ -1,5 +1,6 @@
 import { getSmsEnv } from "../lib/env";
 import { postToAlertsChannel } from "./discord/postToAlertsChannel";
+import { logError } from "../lib/errors/logError";
 
 /** About two weeks of reminders at the January 2027 number of users. */
 export const LOW_SMS_CREDITS = 50;
@@ -11,11 +12,12 @@ export function isOutOfCredits(error: unknown): boolean {
 }
 
 /** Credits left on the SMS account. Reads only: it never sends a text. */
-export async function getSmsCredits(): Promise<number> {
+export async function getSmsCredits(timeoutMs = 10_000): Promise<number> {
   const { VOODOO_SMS_API_KEY } = getSmsEnv();
+  if (!VOODOO_SMS_API_KEY) throw new Error("VOODOO_SMS_API_KEY is missing");
   const response = await fetch("https://api.voodoosms.com/credits", {
     headers: { Authorization: `Bearer ${VOODOO_SMS_API_KEY}` },
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const body = await response.text();
   if (isOutOfCredits(body)) return 0;
@@ -43,10 +45,7 @@ export async function checkSmsBalance(
   try {
     credits = await getSmsCredits();
   } catch (error) {
-    console.error({
-      msg: "Could not read the SMS balance",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Could not read the SMS balance", error);
     await alertFn({
       title: "Could not read the SMS balance",
       summary: "The daily credit check failed. Check the balance on VoodooSMS.",

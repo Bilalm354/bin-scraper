@@ -41,6 +41,7 @@ import {
   verifyOtpSchema,
   type VerifyOtpInput,
 } from "@/lib/validation/signUpSchema";
+import { logError } from "@/lib/errors/logError";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -162,10 +163,7 @@ export async function requestSignupOtp({
       devPreviewCode,
     };
   } catch (error) {
-    console.error({
-      msg: "Failed requesting signup OTP",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Failed requesting signup OTP", error);
     if (isOutOfCredits(error)) {
       await postToAlertsChannel({
         title: "Out of SMS credits: sign-ups are failing",
@@ -391,11 +389,7 @@ export async function verifySignupOtpAndCreateUser(
         });
       } catch (error) {
         // Non-fatal: the sign-up is saved either way
-        console.error({
-          msg: "Failed opening council request issue",
-          userId,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        await logError("Failed opening council request issue", error, { userId });
       }
     }
 
@@ -412,10 +406,7 @@ export async function verifySignupOtpAndCreateUser(
         error: "This mobile number is already signed up for that address.",
       };
     }
-    console.error({
-      msg: "Failed verifying OTP and creating user",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Failed verifying OTP and creating user", error);
     return {
       ok: false,
       error: "Unable to complete sign-up right now. Please try again.",

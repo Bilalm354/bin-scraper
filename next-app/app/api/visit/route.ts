@@ -1,6 +1,7 @@
 import { isAdminAuthenticated } from "@/lib/auth/adminAuth";
 import { recordVisit } from "@/lib/visits/siteVisits";
 import { visitSourceSchema } from "@/lib/visits/visitSource";
+import { logError } from "@/lib/errors/logError";
 
 /** Saves an anonymous visit. It always answers 204, so it tells callers nothing. */
 export async function POST(request: Request): Promise<Response> {
@@ -17,10 +18,7 @@ export async function POST(request: Request): Promise<Response> {
     if (await isAdminAuthenticated()) return done;
     await recordVisit(visit.data, request.headers.get("user-agent") ?? "");
   } catch (error) {
-    console.error({
-      msg: "Failed saving visit",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Failed saving visit", error);
   }
   return done;
 }
