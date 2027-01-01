@@ -12,8 +12,8 @@ jest.mock("./moleValleyFeed", () => ({
 }));
 
 describe("councilAddressAdapters", () => {
-  it("recognizes all 7 supported free council slugs", () => {
-    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(7);
+  it("recognizes all 8 supported free council slugs", () => {
+    expect(FREE_ADDRESS_ADAPTER_SLUGS).toHaveLength(8);
     for (const slug of FREE_ADDRESS_ADAPTER_SLUGS) {
       expect(hasFreeCouncilAddressAdapter(slug)).toBe(true);
       expect(isBlockedCouncilAddressAdapter(slug)).toBe(false);
@@ -49,6 +49,89 @@ describe("councilAddressAdapters", () => {
     );
     expect(res).toEqual([]);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  describe("braintree", () => {
+    const question = "qe15dda0155d237d1ea161004d1839e3369ed4831";
+    const formPage = {
+      ok: true,
+      status: 200,
+      headers: { getSetCookie: () => ["PHPSESSID=abc; path=/; HttpOnly"] },
+      text: async () => '<input type="hidden" name="__token" value="tok&amp;1">',
+    };
+
+    it("sends the postcode with the form's token and cookie, and reads the address list", async () => {
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValueOnce(formPage)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          text: async () => `
+            <select name="other"><option value="100000000009">9 Wrong List</option></select>
+            <select id="a" name="${question}_1_0">
+              <option value="0">Select an address...</option>
+              <option value="100000000002">10 Example Road, Braintree, CM7 1AA</option>
+              <option value="100000000001" selected>2 Example Road, Braintree, CM7 1AA</option>
+              <option value="100000000003">St Mary&#039;s House, Example Road, Braintree, CM7 1AA</option>
+            </select>`,
+        });
+
+      const res = await lookupCouncilAddresses(
+        "braintree",
+        "cm71aa",
+        mockFetch as unknown as typeof fetch
+      );
+
+      const [, request] = mockFetch.mock.calls[1];
+      expect(request.headers.Cookie).toBe("PHPSESSID=abc");
+      expect(Object.fromEntries(request.body)).toEqual({
+        __token: "tok&1",
+        page: "5730",
+        locale: "en_GB",
+        [`${question}_0_0`]: "CM7 1AA",
+        next: "Next",
+      });
+      expect(res.map((r) => r.uprn)).toEqual([
+        "100000000001",
+        "100000000002",
+        "100000000003",
+      ]);
+      expect(res[0]).toMatchObject({
+        houseNumber: "2",
+        street: "Example Road",
+        city: "Braintree",
+        postcode: "CM7 1AA",
+      });
+      expect(res[2].houseNumber).toBe("St Mary's House");
+    });
+
+    it("returns [] when the council knows no address there", async () => {
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValueOnce(formPage)
+        .mockResolvedValueOnce({ ok: true, status: 200, text: async () => "" });
+      await expect(
+        lookupCouncilAddresses(
+          "braintree",
+          "CM7 1AA",
+          mockFetch as unknown as typeof fetch
+        )
+      ).resolves.toEqual([]);
+    });
+
+    it("throws when the form has no token", async () => {
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValue({ ...formPage, text: async () => "<html></html>" });
+      await expect(
+        lookupCouncilAddresses(
+          "braintree",
+          "CM7 1AA",
+          mockFetch as unknown as typeof fetch
+        )
+      ).rejects.toThrow("no form token");
+    });
   });
 
   it("city-of-bristol preserves leading zeros on UPRN, sorts naturally, and dedupes", async () => {
