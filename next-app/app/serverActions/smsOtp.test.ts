@@ -58,6 +58,31 @@ jest.mock("@/lib/auth/isLikelyBot", () => ({
 import { sendSms } from "@/functions/sendSms";
 import { requestSignupOtp, verifySignupOtpAndCreateUser } from "./smsOtp";
 
+describe("requestSignupOtp without SMS credits", () => {
+  it("alerts us that sign-ups are failing", async () => {
+    mockIsLikelyBot.mockResolvedValue(false);
+    mockPostToAlertsChannel.mockResolvedValue({ sent: true });
+    mockSelect.mockReturnValue({
+      from: () => ({ where: async () => [{ value: 0, lastHour: 0, lastDay: 0 }] }),
+    });
+    mockInsertValues.mockResolvedValue(undefined);
+    jest
+      .mocked(sendSms)
+      .mockRejectedValueOnce(
+        new Error('Voodoo SMS HTTP 400: {"error":{"code":21,"msg":"You have no credits"}}')
+      );
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await requestSignupOtp({ phone: "07700900123" })).ok).toBe(false);
+    expect(mockPostToAlertsChannel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Out of SMS credits: sign-ups are failing",
+      })
+    );
+    errSpy.mockRestore();
+  });
+});
+
 describe("verifySignupOtpAndCreateUser", () => {
   const originalEnv = process.env;
 

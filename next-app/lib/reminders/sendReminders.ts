@@ -9,6 +9,7 @@ import {
 } from "../../db/schema";
 import { postToAlertsChannel } from "../../functions/discord/postToAlertsChannel";
 import { sendSms, type SendSmsResult } from "../../functions/sendSms";
+import { isOutOfCredits } from "../../functions/smsBalance";
 import { getCouncilCheckUrl } from "../councils/councilCheckLink";
 import {
   findCouncilByLegacyWebsite,
@@ -29,6 +30,9 @@ import {
   planForTomorrow,
   type DatedCollection,
 } from "./movedCollections";
+
+/** Each text takes about a second, so send a few at once. */
+const SENDS_AT_ONCE = 3;
 
 export interface ReminderCandidateUser {
   id: number;
@@ -71,6 +75,8 @@ export interface SendRemindersStore {
   /** All councils' holiday overrides, confirmed or not. */
   getHolidayOverrides(): Promise<CouncilOverride[]>;
   getAlreadySentLiveUserIds(collectionDate: string): Promise<Set<number>>;
+  /** Live texts from a run that stopped before saving the result. */
+  countUnfinishedLiveTexts(collectionDate: string): Promise<number>;
   reserveNotificationLog(row: NotificationLogInsert): Promise<{ id: number }>;
   finalizeNotificationLog(
     id: number,
@@ -140,6 +146,17 @@ const defaultStore: SendRemindersStore = {
     return new Set(rows.map((r) => r.userId));
   },
 
+  async countUnfinishedLiveTexts(collectionDate: string) {
+    return db.$count(
+      notificationLogsTable,
+      and(
+        eq(notificationLogsTable.collectionDate, collectionDate),
+        eq(notificationLogsTable.status, "sending"),
+        eq(notificationLogsTable.mode, "live")
+      )
+    );
+  },
+
   async reserveNotificationLog(row: NotificationLogInsert) {
     const [inserted] = await db
       .insert(notificationLogsTable)
@@ -198,6 +215,8 @@ export interface SendRemindersSummary {
 }
 
 export interface SendRemindersDeps {
+  /** The later run that only reaches people the first run missed. */
+  isRetry?: boolean;
   now?: Date;
   store?: SendRemindersStore;
   sendSmsFn?: (opts: {
@@ -215,6 +234,7 @@ export async function sendReminders(
   deps: SendRemindersDeps = {}
 ): Promise<SendRemindersSummary> {
   const now = deps.now ?? new Date();
+  const isRetry = deps.isRetry ?? false;
   const store = deps.store ?? defaultStore;
   const sendSmsFn = deps.sendSmsFn ?? sendSms;
   const alertFn = deps.alertFn ?? postToAlertsChannel;
@@ -265,7 +285,9 @@ export async function sendReminders(
   /** Councils that block automated checks, so their dates are typed in. */
   const manualCouncils = new Set<string>();
 
-  for (const user of activeUsers) {
+  let outOfCredits = false;
+
+  const remindUser = async (user: ReminderCandidateUser): Promise<void> => {
     const resolvedSlug =
       user.councilSlug ??
       findCouncilByLegacyWebsite(user.councilWebsite)?.councilSlug ??
@@ -292,7 +314,7 @@ export async function sendReminders(
       expectedWeekday: user.expectedWeekday,
     });
     if (!plan) {
-      continue;
+      return;
     }
 
     summary.targeted += 1;
@@ -312,7 +334,7 @@ export async function sendReminders(
 
     if (alreadySentIds.has(user.id)) {
       summary.skippedAlreadySent += 1;
-      continue;
+      return;
     }
 
     const reportToken = generateToken();
@@ -342,7 +364,7 @@ export async function sendReminders(
     } catch (reserveErr) {
       if (isUniqueViolation(reserveErr)) {
         summary.skippedAlreadySent += 1;
-        continue;
+        return;
       }
       summary.failed += 1;
       const errMsg =
@@ -353,7 +375,7 @@ export async function sendReminders(
         collectionDate: targetDate,
         error: errMsg,
       });
-      continue;
+      return;
     }
 
     let smsResult: SendSmsResult;
@@ -366,6 +388,7 @@ export async function sendReminders(
       });
     } catch (error) {
       summary.failed += 1;
+      outOfCredits ||= isOutOfCredits(error);
       const errMsg = error instanceof Error ? error.message : String(error);
       console.error({
         msg: "Failed sending bin reminder",
@@ -380,7 +403,7 @@ export async function sendReminders(
           error: errMsg.slice(0, 500),
         })
         .catch(() => {});
-      continue;
+      return;
     }
 
     try {
@@ -410,12 +433,28 @@ export async function sendReminders(
     } else if (smsResult.status === "blocked") {
       summary.blocked += 1;
     }
-  }
+  };
+
+  const queue = [...activeUsers];
+  await Promise.all(
+    Array.from({ length: SENDS_AT_ONCE }, async () => {
+      for (let user = queue.shift(); user; user = queue.shift()) {
+        await remindUser(user);
+      }
+    })
+  );
 
   if (summary.failed > 0) {
     await alertFn({
-      title: "Nightly Reminder Failures",
-      summary: `${summary.failed} reminder(s) failed for collection date ${targetDate}.`,
+      title: outOfCredits
+        ? "Out of SMS credits: reminders failed"
+        : "Nightly Reminder Failures",
+      summary:
+        `${summary.failed} reminder(s) failed for collection date ${targetDate}. ` +
+        (outOfCredits ? "Top up VoodooSMS. Sign-up codes fail too. " : "") +
+        (isRetry
+          ? "This was the last try tonight."
+          : "We will try again in about an hour."),
       fields: [
         { name: "Targeted", value: String(summary.targeted), inline: true },
         { name: "Sent", value: String(summary.sent), inline: true },
@@ -424,10 +463,20 @@ export async function sendReminders(
     }).catch(() => {});
   }
 
-  const manualCheckReason = getManualCheckReason(
-    getUkDateString(now),
-    bankHolidays
-  );
+  if (isRetry) {
+    // We cannot tell whether these reached anyone, so never send them twice.
+    const unfinished = await store.countUnfinishedLiveTexts(targetDate);
+    if (unfinished > 0) {
+      await alertFn({
+        title: "Some reminders may not have been sent",
+        summary: `${unfinished} text(s) for ${targetDate} stopped part way. Check them in VoodooSMS.`,
+      }).catch(() => {});
+    }
+  }
+
+  const manualCheckReason = isRetry
+    ? null
+    : getManualCheckReason(getUkDateString(now), bankHolidays);
   if (manualCheckReason) {
     for (const councilSlug of manualCouncils) {
       await alertFn({

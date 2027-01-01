@@ -28,7 +28,7 @@ flowchart LR
   Watchdogs -->|"Valid schedules"| DB
   Watchdogs -->|"Anomalies / Failures"| Alerts["Zero-PII Discord Alerts + GitHub Issues"]
   Alerts --> Gemini["GitHub Actions Gemini AI Triage\n(gemini-2.5-flash Root-Cause Plan)"]
-  Cron["Vercel Cron (18:30 UTC)\nEurope/London GMT/BST Aware"] --> DB
+  Cron["Vercel Cron (18:30 UTC, retry 20:00)\nEurope/London GMT/BST Aware"] --> DB
   Cron -->|"SMS_MODE Gate + Dedup"| Voodoo["Voodoo SMS (<=160 chars GSM-7)"]
   Voodoo --> Portal["binday.org/r/[token]\nReport Issue / Unsubscribe / GDPR Delete"]
 ```

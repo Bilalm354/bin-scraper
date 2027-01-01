@@ -12,6 +12,7 @@ import {
 import { postToAlertsChannel } from "@/functions/discord/postToAlertsChannel";
 import { postToDiscordSignUpChannel } from "@/functions/discord/postToDiscordSignUpChannel";
 import { sendSms } from "@/functions/sendSms";
+import { isOutOfCredits } from "@/functions/smsBalance";
 import { isLikelyBot } from "@/lib/auth/isLikelyBot";
 import {
   generateOtpCode,
@@ -165,6 +166,12 @@ export async function requestSignupOtp({
       msg: "Failed requesting signup OTP",
       error: error instanceof Error ? error.message : String(error),
     });
+    if (isOutOfCredits(error)) {
+      await postToAlertsChannel({
+        title: "Out of SMS credits: sign-ups are failing",
+        summary: "Someone could not get a sign-up code. Top up VoodooSMS.",
+      }).catch(() => {});
+    }
     return {
       ok: false,
       error: "Unable to send verification SMS right now. Please try again.",
