@@ -4,6 +4,8 @@ import { getCronEnv } from "@/lib/env";
 import { sendReminders } from "@/lib/reminders/sendReminders";
 
 export const dynamic = "force-dynamic";
+/** The default is 10 seconds, which nine texts already used up. */
+export const maxDuration = 60;
 
 function isAuthorized(request: Request, secret: string | undefined): boolean {
   if (!secret) {

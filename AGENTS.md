@@ -74,6 +74,12 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - Texts link to the council's checker through `/c/<slug>`, which redirects to `checkUrl` in `councilFacts.ts`. Council addresses are too long to put in a text. Keep `checkUrl` a page that works all year.
 - Keep the wording in `sampleReminder.ts` the same as the real text (a test checks this).
 
+### How the texts are sent
+
+- `/api/cron/send-reminders` runs at 18:30 UTC, and Vercel may start it up to an hour late. Both reminder routes allow 60 seconds, and three texts go out at once. In Jan 2027 the default 10-second limit cut off a run of nine.
+- `/api/cron/retry-reminders` runs at 20:00 UTC and texts only people the first run missed. A text stuck on `sending` is reported to Discord and never resent, because it may have arrived.
+- The retry run then checks the VoodooSMS balance (`functions/smsBalance.ts`) and posts a Discord alert below `LOW_SMS_CREDITS`. Raise that number as users grow. Running out also posts an alert at once, from reminders and from sign-up codes.
+
 ## Where visitors come from
 
 - `binday.org/linkedin` and the other short links are listed in `SHORT_LINK_SOURCES` (`lib/visits/visitSource.ts`). Each redirects to `/?ref=<name>`. To add one, add its name there. Any `?ref=` or `utm_source` tag also works.

@@ -105,6 +105,7 @@ describe("sendReminders", () => {
       },
       getHolidayOverrides: async () => [],
       getAlreadySentLiveUserIds: async () => new Set([3]),
+      countUnfinishedLiveTexts: async () => 0,
       reserveNotificationLog: async (row) => {
         events.push(`reserve:${row.userId}:${row.status}`);
         if (row.userId === 5) {
@@ -173,15 +174,15 @@ describe("sendReminders", () => {
       unsureNotices: 0,
     });
 
-    expect(events).toEqual([
-      "reserve:1:sending",
-      "send:1",
-      "finalize:100:sent",
-      "reserve:2:sending",
-      "send:2",
-      "finalize:101:failed",
-      "reserve:5:sending",
-    ]);
+    // Texts overlap, but each one is reserved, sent and saved in that order.
+    const inOrder = (names: string[]) => events.filter((e) => names.includes(e));
+    for (const steps of [
+      ["reserve:1:sending", "send:1", "finalize:100:sent"],
+      ["reserve:2:sending", "send:2", "finalize:101:failed"],
+    ]) {
+      expect(inOrder(steps)).toEqual(steps);
+    }
+    expect(events).toHaveLength(7);
 
     expect(sendSmsFn).toHaveBeenCalledTimes(2);
     expect(sendSmsFn.mock.calls[0][0].message).toContain(
@@ -220,6 +221,7 @@ describe("sendReminders", () => {
         })),
       // Same rule as the database: one live text per user and date.
       getHolidayOverrides: async () => [],
+      countUnfinishedLiveTexts: async () => 0,
       getAlreadySentLiveUserIds: async (date) =>
         new Set(logs.filter((l) => l.collectionDate === date).map((l) => l.userId)),
       reserveNotificationLog: async (row) => ({ id: logs.push(row) }),
@@ -251,6 +253,94 @@ describe("sendReminders", () => {
     expect(logs[1].message).toContain("Tomorrow (Sat 2 Jan, not the usual Wed)");
   });
 
+  describe("when texts fail", () => {
+    const NO_CREDITS =
+      'Voodoo SMS HTTP 400 Bad Request: {"error":{"code":21,"msg":"You have no credits"}}';
+
+    const makeRun = (unfinished = 0) => {
+      const logs: NotificationLogInsert[] = [];
+      const store: SendRemindersStore = {
+        getActiveUsers: async () =>
+          Array.from({ length: 9 }, (_, i) => ({ ...makeUsers()[0], id: i + 1 })),
+        getCollectionsBetween: async () => [
+          {
+            addressKey: "boston:sw1a1aa:1",
+            collectionDate: "2026-12-14",
+            binTypes: ["Food Caddy"],
+          },
+        ],
+        getHolidayOverrides: async () => [],
+        getAlreadySentLiveUserIds: async () =>
+          new Set(logs.filter((l) => l.status === "sent").map((l) => l.userId)),
+        countUnfinishedLiveTexts: async () => unfinished,
+        reserveNotificationLog: async (row) => ({ id: logs.push({ ...row }) }),
+        finalizeNotificationLog: async (id, update) => {
+          logs[id - 1].status = update.status;
+        },
+      };
+      const alertFn = jest.fn(async () => ({ sent: true }));
+      const run = (
+        sendSmsFn: NonNullable<Parameters<typeof sendReminders>[0]>["sendSmsFn"],
+        isRetry = false
+      ) =>
+        sendReminders({
+          now: new Date("2026-12-13T18:30:00Z"),
+          store,
+          sendSmsFn,
+          alertFn,
+          isRetry,
+          fetchBankHolidaysFn: async () => [],
+        });
+      return { run, alertFn };
+    };
+    const ok = async () => ({
+      status: "sent" as const,
+      segments: 1,
+      encoding: "GSM-7" as const,
+    });
+
+    it("says the credits ran out, then the retry texts only those missed", async () => {
+      const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const { run, alertFn } = makeRun();
+      let left = 6;
+      const first = await run(async () => {
+        if (left-- <= 0) throw new Error(NO_CREDITS);
+        return ok();
+      });
+      expect(first).toMatchObject({ sent: 6, failed: 3 });
+      expect(alertFn).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Out of SMS credits: reminders failed" })
+      );
+
+      const retrySend = jest.fn(ok);
+      const second = await run(retrySend, true);
+      expect(second).toMatchObject({ sent: 3, failed: 0, skippedAlreadySent: 6 });
+      expect(retrySend).toHaveBeenCalledTimes(3);
+      errSpy.mockRestore();
+    });
+
+    it("sends several at once, up to the limit", async () => {
+      let active = 0;
+      let most = 0;
+      await makeRun().run(async () => {
+        most = Math.max(most, ++active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+        return ok();
+      });
+      expect(most).toBe(3);
+    });
+
+    it("reports texts that stopped part way instead of resending them", async () => {
+      const { run, alertFn } = makeRun(2);
+      await run(ok, true);
+      expect(alertFn).toHaveBeenCalledTimes(1);
+      expect(alertFn).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Some reminders may not have been sent" })
+      );
+    });
+  });
+
   describe("bank holidays for a council we cannot read", () => {
     const run = async (
       now: string,
@@ -280,6 +370,7 @@ describe("sendReminders", () => {
           ],
           getHolidayOverrides: async () => [],
           getAlreadySentLiveUserIds: async () => new Set(),
+          countUnfinishedLiveTexts: async () => 0,
           reserveNotificationLog: async () => ({ id: 1 }),
           finalizeNotificationLog: async () => {},
         },
