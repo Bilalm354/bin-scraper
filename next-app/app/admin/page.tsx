@@ -18,6 +18,8 @@ import {
   MAX_GLOBAL_OTPS_PER_DAY,
   MAX_GLOBAL_OTPS_PER_HOUR,
 } from "@/lib/auth/otpLimits";
+import { getSmsCredits, LOW_SMS_CREDITS } from "@/functions/smsBalance";
+import { getRecentErrors, logError } from "@/lib/errors/logError";
 import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
 import { countVisitsBySource, getRecentVisits } from "@/lib/visits/siteVisits";
@@ -46,6 +48,8 @@ export default async function AdminPage() {
     botBlocks,
     visitCounts,
     recentVisits,
+    smsCredits,
+    appErrors,
   ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
@@ -77,6 +81,7 @@ export default async function AdminPage() {
         segments: notificationLogsTable.segments,
         binCount: notificationLogsTable.binCount,
         error: notificationLogsTable.error,
+        deliveryStatus: notificationLogsTable.deliveryStatus,
         sentAt: notificationLogsTable.sentAt,
       })
       .from(notificationLogsTable)
@@ -106,6 +111,12 @@ export default async function AdminPage() {
     countBlocksSince(new Date(Date.now() - 24 * 60 * 60 * 1000)),
     countVisitsBySource(thirtyDaysAgo),
     getRecentVisits(10),
+    // Keep the page usable when VoodooSMS is slow or down.
+    getSmsCredits(3_000).catch(async (error) => {
+      await logError("Could not show the SMS balance", error);
+      return null;
+    }),
+    getRecentErrors(25),
   ]);
 
   return (
@@ -116,6 +127,7 @@ export default async function AdminPage() {
         maxPerHour: MAX_GLOBAL_OTPS_PER_HOUR,
         maxPerDay: MAX_GLOBAL_OTPS_PER_DAY,
       }}
+      smsCredits={{ left: smsCredits, low: LOW_SMS_CREDITS }}
       sources={summariseSources(
         visitCounts,
         users
@@ -194,7 +206,15 @@ export default async function AdminPage() {
         segments: n.segments,
         binCount: n.binCount,
         error: n.error,
+        deliveryStatus: n.deliveryStatus,
         sentAt: n.sentAt.toISOString(),
+      }))}
+      appErrors={appErrors.map((e) => ({
+        id: e.id,
+        message: e.message,
+        detail: e.detail,
+        userId: e.userId,
+        createdAt: e.createdAt.toISOString(),
       }))}
       upcomingCollections={upcomingCollections.map((c) => ({
         id: c.id,

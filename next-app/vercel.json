@@ -16,6 +16,10 @@
       "schedule": "0 20 * * *"
     },
     {
+      "path": "/api/cron/morning-checks",
+      "schedule": "0 7 * * *"
+    },
+    {
       "path": "/api/cron/trigger-sync",
       "schedule": "15 5 * * *"
     },

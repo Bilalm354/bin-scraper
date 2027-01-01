@@ -1,4 +1,5 @@
 import { getDiscordEnv } from "../../lib/env";
+import { logError } from "../../lib/errors/logError";
 
 export interface DiscordEmbedField {
   name: string;
@@ -71,12 +72,7 @@ export async function sendDiscordEmbed({
 
     return { sent: true, target };
   } catch (error) {
-    console.error({
-      msg: "Failed to send Discord notification",
-      target,
-      title: embed.title,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Failed to send Discord notification", error, { target, title: embed.title });
     if (throwOnError) {
       throw error;
     }

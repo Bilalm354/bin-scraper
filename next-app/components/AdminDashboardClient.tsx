@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { deliveryLabel } from "@/lib/deliveries/deliveryStatus";
 import { HEARD_FROM_OPTIONS, isHeardFrom } from "@/lib/visits/heardFrom";
 import type { SourceSummaryRow } from "@/lib/visits/sourceSummary";
 import { sourceLabel } from "@/lib/visits/visitSource";
@@ -87,7 +88,16 @@ export interface AdminNotificationRow {
   segments: number;
   binCount: number | null;
   error: string | null;
+  deliveryStatus: string | null;
   sentAt: string;
+}
+
+export interface AdminErrorRow {
+  id: number;
+  message: string;
+  detail: string | null;
+  userId: number | null;
+  createdAt: string;
 }
 
 export interface AdminUpcomingCollectionRow {
@@ -108,8 +118,15 @@ export interface AdminSignUpCodes {
   maxPerDay: number;
 }
 
+const TONE_CLASSES = {
+  good: "bg-emerald-500/15 text-emerald-400",
+  bad: "bg-rose-500/15 text-rose-400",
+  neutral: "bg-muted text-muted-foreground",
+};
+
 export function AdminDashboardClient({
   signUpCodes,
+  smsCredits,
   sources,
   recentVisits,
   users,
@@ -118,9 +135,12 @@ export function AdminDashboardClient({
   reports,
   syncRuns,
   notifications,
+  appErrors,
   upcomingCollections,
 }: {
   signUpCodes: AdminSignUpCodes;
+  /** `left` is null when the balance could not be read. */
+  smsCredits: { left: number | null; low: number };
   sources: SourceSummaryRow[];
   recentVisits: AdminVisitRow[];
   users: AdminUserRow[];
@@ -129,6 +149,7 @@ export function AdminDashboardClient({
   reports: AdminReportRow[];
   syncRuns: AdminSyncRow[];
   notifications: AdminNotificationRow[];
+  appErrors: AdminErrorRow[];
   upcomingCollections: AdminUpcomingCollectionRow[];
 }) {
   const [isPending, startTransition] = useTransition();
@@ -183,7 +204,26 @@ export function AdminDashboardClient({
         </form>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        <Card className="col-span-2 md:col-span-1">
+          <CardHeader>
+            <CardDescription>SMS Credits Left</CardDescription>
+            <CardTitle
+              className={`text-2xl tabular-nums ${
+                smsCredits.left !== null && smsCredits.left < smsCredits.low
+                  ? "text-rose-400"
+                  : ""
+              }`}
+            >
+              {smsCredits.left ?? "Unknown"}
+            </CardTitle>
+            <CardDescription>
+              {smsCredits.left === null
+                ? "Could not read the balance from VoodooSMS."
+                : `Discord alert below ${smsCredits.low}.`}
+            </CardDescription>
+          </CardHeader>
+        </Card>
         <Card className="col-span-2 md:col-span-1">
           <CardHeader>
             <CardDescription>Sign-up Codes (24 hours)</CardDescription>
@@ -752,7 +792,8 @@ export function AdminDashboardClient({
           <CardHeader>
             <CardTitle>Recent SMS Reminders</CardTitle>
             <CardDescription>
-              Latest 30 reminder attempts (zero PII: user ID & council only).
+              Latest 30 reminders. &quot;Sent&quot; becomes &quot;delivered&quot; after
+              the check each morning.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -785,14 +826,10 @@ export function AdminDashboardClient({
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 ${
-                      n.status === "sent"
-                        ? "bg-emerald-500/15 text-emerald-400"
-                        : n.status === "failed"
-                          ? "bg-rose-500/15 text-rose-400"
-                          : "bg-muted text-muted-foreground"
+                      TONE_CLASSES[deliveryLabel(n.status, n.deliveryStatus).tone]
                     }`}
                   >
-                    {n.status}
+                    {deliveryLabel(n.status, n.deliveryStatus).label}
                   </span>
                 </div>
               ))
@@ -835,6 +872,35 @@ export function AdminDashboardClient({
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Errors</CardTitle>
+          <CardDescription>
+            Latest 25, with personal details removed. Kept for 30 days.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {appErrors.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No errors saved.</p>
+          ) : (
+            appErrors.map((e) => (
+              <div key={e.id} className="rounded border px-3 py-2 text-xs">
+                <p className="font-medium">
+                  {e.message}
+                  {e.userId !== null ? ` · #${e.userId}` : ""}
+                </p>
+                <p className="text-muted-foreground">
+                  {e.createdAt.slice(0, 16).replace("T", " ")} UTC
+                </p>
+                {e.detail ? (
+                  <p className="break-words text-rose-400">{e.detail}</p>
+                ) : null}
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
     </main>
   );
 }

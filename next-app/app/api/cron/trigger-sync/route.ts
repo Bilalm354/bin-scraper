@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { postToAlertsChannel } from "@/functions/discord/postToAlertsChannel";
 import { getCronEnv } from "@/lib/env";
 import { dispatchWorkflow, SYNC_WORKFLOW_FILE } from "@/lib/github/dispatchWorkflow";
+import { logError } from "@/lib/errors/logError";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ async function handleCron(request: Request) {
     return NextResponse.json({ ok: true, dispatched: SYNC_WORKFLOW_FILE });
   }
 
-  console.error({ msg: "Failed to dispatch schedule sync workflow", error: result.error });
+  await logError("Failed to dispatch schedule sync workflow", result.error);
   await postToAlertsChannel({
     title: "Could not start the schedule sync",
     summary:

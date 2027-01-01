@@ -125,6 +125,9 @@ export const notificationLogsTable = pgTable(
     binCount: integer("bin_count"),
     providerMessageId: text("provider_message_id"),
     error: text("error"),
+    /** "delivered", "not_delivered" or "pending"; null until checked. */
+    deliveryStatus: text("delivery_status"),
+    deliveryCheckedAt: timestamp("delivery_checked_at"),
     sentAt: timestamp("sent_at").defaultNow().notNull(),
   },
   (table) => [
@@ -198,6 +201,21 @@ export const siteVisitsTable = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [index("site_visits_created_idx").on(table.createdAt)]
+);
+
+/** Our own errors, redacted, kept for 30 days. */
+export const appErrorsTable = pgTable(
+  "app_errors",
+  {
+    id: serial("id").primaryKey(),
+    message: text("message").notNull(),
+    detail: text("detail"),
+    userId: integer("user_id").references(() => usersTable.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("app_errors_created_idx").on(table.createdAt)]
 );
 
 export const syncRunsTable = pgTable(

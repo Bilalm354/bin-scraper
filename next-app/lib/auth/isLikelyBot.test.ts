@@ -8,6 +8,8 @@ jest.mock("./botCheckBlocks", () => ({
   recordBotCheckBlock: () => mockRecord(),
 }));
 
+jest.mock("../errors/logError", () => ({ logError: jest.fn() }));
+
 import { isLikelyBot } from "./isLikelyBot";
 
 describe("isLikelyBot", () => {

@@ -1,5 +1,6 @@
 import { checkBotId } from "botid/server";
 import { recordBotCheckBlock } from "./botCheckBlocks";
+import { logError } from "../errors/logError";
 
 const TIMEOUT_MS = 4000;
 
@@ -20,19 +21,13 @@ export async function isLikelyBot(): Promise<boolean> {
     ]);
     if (isBot) {
       console.warn({ msg: "Sign-up code blocked by bot check" });
-      await recordBotCheckBlock().catch((error) => {
-        console.error({
-          msg: "Failed to record bot check block",
-          error: error instanceof Error ? error.message : String(error),
-        });
+      await recordBotCheckBlock().catch(async (error) => {
+        await logError("Failed to record bot check block", error);
       });
     }
     return Boolean(isBot);
   } catch (error) {
-    console.error({
-      msg: "Bot check unavailable; allowing the request",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Bot check unavailable; allowing the request", error);
     return false;
   } finally {
     clearTimeout(timer);

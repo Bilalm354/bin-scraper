@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { usersTable } from "@/db/schema";
 import { isHeardFrom } from "@/lib/visits/heardFrom";
+import { logError } from "@/lib/errors/logError";
 
 /** Saves how a new user says they found us. The token proves it is their row. */
 export async function saveHeardFrom(input: {
@@ -22,10 +23,7 @@ export async function saveHeardFrom(input: {
       .returning({ id: usersTable.id });
     return { ok: updated.length === 1 };
   } catch (error) {
-    console.error({
-      msg: "Failed saving how a user heard about us",
-      error: error instanceof Error ? error.message : String(error),
-    });
+    await logError("Failed saving how a user heard about us", error);
     return { ok: false };
   }
 }

@@ -79,6 +79,12 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - `/api/cron/send-reminders` runs at 18:30 UTC, and Vercel may start it up to an hour late. Both reminder routes allow 60 seconds, and three texts go out at once. In Jan 2027 the default 10-second limit cut off a run of nine.
 - `/api/cron/retry-reminders` runs at 20:00 UTC and texts only people the first run missed. A text stuck on `sending` is reported to Discord and never resent, because it may have arrived.
 - The retry run then checks the VoodooSMS balance (`functions/smsBalance.ts`) and posts a Discord alert below `LOW_SMS_CREDITS`. Raise that number as users grow. Running out also posts an alert at once, from reminders and from sign-up codes.
+- `/api/cron/morning-checks` runs at 07:00 UTC. It asks VoodooSMS whether recent texts arrived, saves it in `notification_logs.delivery_status`, and alerts Discord about any that did not. Texts are checked for 7 days.
+
+### Errors
+
+- Use `await logError(msg, error, { userId })` (`lib/errors/logError.ts`), not `console.error`. Vercel keeps logs for an hour, so this also saves a redacted copy in `app_errors` for 30 days, shown in `/admin`. `instrumentation.ts` saves uncaught errors. A function killed by its time limit saves nothing.
+- Never pass a real `/r/` path, phone number or address to it. `redactText.ts` is the safety net, not the plan.
 
 ## Where visitors come from
 

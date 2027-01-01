@@ -32,6 +32,11 @@ export default function PrivacyPage() {
               page you arrived on, and your answer if you tell us how you heard
               about Bin Day.
             </p>
+            <p>
+              We save whether each text was delivered. If something goes wrong,
+              we keep the error for 30 days with phone numbers, emails and
+              postcodes removed.
+            </p>
           </section>
 
           <section className="space-y-2">
