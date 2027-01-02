@@ -38,7 +38,8 @@ it("labels a text by what happened to it", () => {
   expect(deliveryLabel("sent", "pending").label).toBe("sent");
   expect(deliveryLabel("sent", "delivered").tone).toBe("good");
   expect(deliveryLabel("sent", "not_delivered").tone).toBe("bad");
-  expect(deliveryLabel("failed", null).tone).toBe("bad");
+  expect(deliveryLabel("failed", null).label).toBe("failed");
+  expect(deliveryLabel("failed", "not_delivered").label).toBe("not delivered");
 });
 
 describe("fetchDeliveryStatus", () => {
@@ -80,19 +81,23 @@ describe("checkDeliveries", () => {
   const run = async (
     fetchStatus: NonNullable<
       Parameters<typeof checkDeliveries>[0]
-    >["fetchStatus"]
+    >["fetchStatus"],
+    { resendFor, canResend = true }: { resendFor?: string; canResend?: boolean } = {}
   ) => {
+    const allowSecondText = jest.fn(async () => canResend);
     const saved: Record<number, string> = {};
     const alertFn = jest.fn(async () => ({ sent: true }));
     const summary = await checkDeliveries({
       fetchStatus,
       alertFn,
+      resendFor,
       store: {
+        allowSecondText,
         getUnsettledTexts: async () => texts,
         saveDelivery: async (id, status) => void (saved[id] = status),
       },
     });
-    return { summary, saved, alerts: JSON.stringify(alertFn.mock.calls) };
+    return { summary, saved, allowSecondText, alerts: JSON.stringify(alertFn.mock.calls) };
   };
 
   it("saves each result and alerts only about texts that did not arrive", async () => {
@@ -102,6 +107,34 @@ describe("checkDeliveries", () => {
     expect(saved).toEqual({ 1: "delivered", 2: "not_delivered", 3: "pending" });
     expect(summary).toMatchObject({ checked: 3, notDelivered: 1, errors: 0 });
     expect(alerts).toContain("1 text(s) did not reach the phone: user 12 (boston)");
+  });
+
+  const oneLost = async (id: string) =>
+    id === "lost" ? ("not_delivered" as const) : ("pending" as const);
+
+  it("never resends from the morning check", async () => {
+    const { allowSecondText, alerts } = await run(oneLost);
+    expect(allowSecondText).not.toHaveBeenCalled();
+    expect(alerts).not.toContain("again now");
+  });
+
+  it("resends in the evening only for texts reported as not delivered", async () => {
+    const { summary, allowSecondText, alerts } = await run(oneLost, {
+      resendFor: "2027-01-04",
+    });
+    expect(allowSecondText).toHaveBeenCalledTimes(1);
+    expect(allowSecondText).toHaveBeenCalledWith(texts[1]);
+    expect(summary).toMatchObject({ notDelivered: 1, toResend: 1 });
+    expect(alerts).toContain("Texting 1 again now.");
+  });
+
+  it("does not promise a third text", async () => {
+    const { summary, alerts } = await run(oneLost, {
+      resendFor: "2027-01-04",
+      canResend: false,
+    });
+    expect(summary).toMatchObject({ toResend: 0 });
+    expect(alerts).not.toContain("again now");
   });
 
   it("says when reports cannot be read, and saves nothing", async () => {

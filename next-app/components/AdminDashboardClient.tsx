@@ -140,7 +140,7 @@ export function AdminDashboardClient({
 }: {
   signUpCodes: AdminSignUpCodes;
   /** `left` is null when the balance could not be read. */
-  smsCredits: { left: number | null; low: number };
+  smsCredits: { left: number | null; days: number | null; isLow: boolean };
   sources: SourceSummaryRow[];
   recentVisits: AdminVisitRow[];
   users: AdminUserRow[];
@@ -210,9 +210,7 @@ export function AdminDashboardClient({
             <CardDescription>SMS Credits Left</CardDescription>
             <CardTitle
               className={`text-2xl tabular-nums ${
-                smsCredits.left !== null && smsCredits.left < smsCredits.low
-                  ? "text-rose-400"
-                  : ""
+                smsCredits.isLow ? "text-rose-400" : ""
               }`}
             >
               {smsCredits.left ?? "Unknown"}
@@ -220,7 +218,9 @@ export function AdminDashboardClient({
             <CardDescription>
               {smsCredits.left === null
                 ? "Could not read the balance from VoodooSMS."
-                : `Discord alert below ${smsCredits.low}.`}
+                : smsCredits.days === null
+                  ? "Not enough texts yet to say how long they will last."
+                  : `Enough for about ${smsCredits.days} days of reminders.`}
             </CardDescription>
           </CardHeader>
         </Card>
