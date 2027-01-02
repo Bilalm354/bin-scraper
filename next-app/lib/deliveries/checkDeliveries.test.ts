@@ -1,6 +1,6 @@
 import {
   checkDeliveries,
-  fetchDeliveryStatus,
+  createStatusReader,
   type UnsettledText,
 } from "./checkDeliveries";
 import { deliveryLabel, toDeliveryStatus } from "./deliveryStatus";
@@ -42,32 +42,79 @@ it("labels a text by what happened to it", () => {
   expect(deliveryLabel("failed", "not_delivered").label).toBe("not delivered");
 });
 
-describe("fetchDeliveryStatus", () => {
-  const reply = (body: unknown, status = 200) => {
-    global.fetch = jest.fn(async () => ({
-      ok: status < 400,
-      status,
-      json: async () => body,
-    })) as unknown as typeof fetch;
+describe("createStatusReader", () => {
+  const refused = [{ error: { code: 5, msg: "Missing for 447700900123" } }, 400];
+  const delivered = (id: string) => [
+    { limit: 200, report: [{ message_id: id, status: "DELIVERED" }] },
+    200,
+  ];
+  /** Answers by kind of request, and records what was asked. */
+  const voodoo = (replies: {
+    list: unknown[];
+    plain?: unknown[];
+    single?: unknown[];
+  }) => {
+    const asked: string[] = [];
+    global.fetch = jest.fn(async (url: string) => {
+      const kind = url.includes("message_id=")
+        ? "single"
+        : url.includes("limit=")
+          ? "list"
+          : "plain";
+      asked.push(kind);
+      const [body, status] = (replies[kind] ?? refused) as [unknown, number];
+      return { ok: status < 400, status, json: async () => body };
+    }) as unknown as typeof fetch;
+    return asked;
   };
 
-  it("reads the status of the text it asked about", async () => {
-    reply({ limit: 25, report: [{ message_id: "a", status: "DELIVERED" }] });
-    expect(await fetchDeliveryStatus("a")).toBe("delivered");
+  it("works when lookups by ID are refused, reading the list once", async () => {
+    const asked = voodoo({
+      list: [
+        {
+          report: [
+            { message_id: "a", status: "DELIVERED" },
+            { message_id: "b", status: "UNDELIVERED" },
+          ],
+        },
+        200,
+      ],
+    });
+    const read = createStatusReader();
+    expect(await Promise.all([read("a"), read("b")])).toEqual([
+      "delivered",
+      "not_delivered",
+    ]);
+    expect(asked).toEqual(["list"]);
   });
 
-  it("treats an empty report as no news yet", async () => {
-    reply({ report: [] });
-    expect(await fetchDeliveryStatus("a")).toBe("pending");
+  it("falls back to the plain request when a limit is refused", async () => {
+    const asked = voodoo({ list: refused, plain: delivered("a") });
+    expect(await createStatusReader()("a")).toBe("delivered");
+    expect(asked).toEqual(["list", "plain"]);
+  });
+
+  it("looks a text up by ID when the list does not have it", async () => {
+    voodoo({ list: delivered("b"), single: delivered("a") });
+    expect(await createStatusReader()("a")).toBe("delivered");
+    voodoo({ list: delivered("b"), single: [{ report: [] }, 200] });
+    expect(await createStatusReader()("a")).toBe("pending");
+  });
+
+  it("says why VoodooSMS refused, without the phone number", async () => {
+    voodoo({ list: refused });
+    await expect(createStatusReader()("a")).rejects.toThrow(
+      "Voodoo report HTTP 400 (code 5, Missing for [number]); list: Voodoo report HTTP 400"
+    );
   });
 
   it.each([
-    ["another text", { report: [{ message_id: "b", status: "DELIVERED" }] }, 200],
-    ["a new format", { messages: [] }, 200],
-    ["an error", {}, 400],
-  ])("fails on %s", async (_name, body, status) => {
-    reply(body, status);
-    await expect(fetchDeliveryStatus("a")).rejects.toThrow("Voodoo report");
+    ["another text", delivered("b")],
+    ["a new format", [{ messages: [] }, 200]],
+    ["an error sent as a success", [{ error: { code: 23 } }, 200]],
+  ])("fails on %s", async (_name, single) => {
+    voodoo({ list: delivered("b"), single });
+    await expect(createStatusReader()("a")).rejects.toThrow("Voodoo report");
   });
 });
 

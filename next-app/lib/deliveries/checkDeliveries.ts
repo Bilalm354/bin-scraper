@@ -4,6 +4,7 @@ import { notificationLogsTable, usersTable } from "../../db/schema";
 import { postToAlertsChannel } from "../../functions/discord/postToAlertsChannel";
 import { getSmsEnv } from "../env";
 import { logError } from "../errors/logError";
+import { redactText } from "../errors/redactText";
 import { toDeliveryStatus, type DeliveryStatus } from "./deliveryStatus";
 
 const DAYS_TO_CHECK = 7;
@@ -95,31 +96,87 @@ const defaultStore: DeliveryStore = {
   },
 };
 
-/** Asks VoodooSMS about one text. Its reply holds the number, so never log it. */
-export async function fetchDeliveryStatus(
-  messageId: string
-): Promise<DeliveryStatus> {
+interface ReportEntry {
+  message_id?: string;
+  status?: string;
+}
+
+/** Enough for a week of reminders and sign-up codes. */
+const LIST_LIMIT = 200;
+
+/** Error codes and short messages only: the full reply can hold numbers. */
+function describeRefusal(status: number, body: unknown): string {
+  const error = (body as { error?: unknown } | null)?.error;
+  const { code, msg } =
+    error && typeof error === "object"
+      ? (error as { code?: unknown; msg?: unknown })
+      : { code: undefined, msg: error };
+  const reason = [code && `code ${code}`, msg && redactText(String(msg))]
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 150);
+  return `Voodoo report HTTP ${status}${reason ? ` (${reason})` : ""}`;
+}
+
+/** The reply holds phone numbers, so never log it. */
+async function fetchReport(query = ""): Promise<ReportEntry[]> {
   const { VOODOO_SMS_API_KEY } = getSmsEnv();
-  const response = await fetch(
-    `https://api.voodoosms.com/report?message_id=${encodeURIComponent(messageId)}`,
-    {
-      headers: { Authorization: `Bearer ${VOODOO_SMS_API_KEY}` },
-      signal: AbortSignal.timeout(10_000),
-    }
-  );
-  if (!response.ok) throw new Error(`Voodoo report HTTP ${response.status}`);
-  const body = (await response.json()) as {
-    report?: Array<{ message_id?: string; status?: string }>;
-  };
-  if (!Array.isArray(body?.report)) {
+  const response = await fetch(`https://api.voodoosms.com/report${query}`, {
+    headers: { Authorization: `Bearer ${VOODOO_SMS_API_KEY}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  const report = (body as { report?: unknown } | null)?.report;
+  if (!response.ok || (body as { error?: unknown } | null)?.error) {
+    throw new Error(describeRefusal(response.status, body));
+  }
+  if (!Array.isArray(report)) {
     throw new Error("Voodoo report had an unexpected format");
   }
-  const entry = body.report.find((r) => r.message_id === messageId);
-  // An empty report only means there is no news yet. Another text's is a bug.
-  if (!entry && body.report.length > 0) {
-    throw new Error("Voodoo report was for a different text");
-  }
-  return toDeliveryStatus(entry?.status);
+  return report as ReportEntry[];
+}
+
+/**
+ * Reads the list of recent texts once, then finds each text in it. On 2 Jan
+ * 2027 VoodooSMS answered every lookup by message ID with HTTP 400, so that is
+ * only used for a text missing from the list. The plain request without a
+ * limit is the one in their docs, and returns the latest 25.
+ */
+export function createStatusReader(): (
+  messageId: string
+) => Promise<DeliveryStatus> {
+  let list: Promise<{ entries: ReportEntry[]; problem: string }> | undefined;
+  const loadList = () =>
+    fetchReport(`?limit=${LIST_LIMIT}`)
+      .catch(() => fetchReport())
+      .then((entries) => ({ entries, problem: "not in the recent list" }))
+      .catch((error: unknown) => ({
+        entries: [],
+        problem: `list: ${error instanceof Error ? error.message : error}`,
+      }));
+
+  return async (messageId) => {
+    const { entries, problem } = await (list ??= loadList());
+    const listed = entries.find((e) => e.message_id === messageId);
+    if (listed) return toDeliveryStatus(listed.status);
+
+    let single: ReportEntry[];
+    try {
+      single = await fetchReport(
+        `?message_id=${encodeURIComponent(messageId)}`
+      );
+    } catch (error) {
+      throw new Error(
+        `${error instanceof Error ? error.message : error}; ${problem}`
+      );
+    }
+    const entry = single.find((e) => e.message_id === messageId);
+    // An empty report only means there is no news yet. Another text's is a bug.
+    if (!entry && single.length > 0) {
+      throw new Error("Voodoo report was for a different text");
+    }
+    return toDeliveryStatus(entry?.status);
+  };
 }
 
 export interface DeliverySummary {
@@ -142,13 +199,13 @@ export async function checkDeliveries({
   now = new Date(),
   resendFor,
   store = defaultStore,
-  fetchStatus = fetchDeliveryStatus,
+  fetchStatus = createStatusReader(),
   alertFn = postToAlertsChannel,
 }: {
   now?: Date;
   resendFor?: string;
   store?: DeliveryStore;
-  fetchStatus?: typeof fetchDeliveryStatus;
+  fetchStatus?: ReturnType<typeof createStatusReader>;
   alertFn?: typeof postToAlertsChannel;
 } = {}): Promise<DeliverySummary | null> {
   if (getSmsEnv().SMS_MODE !== "live") return null;
