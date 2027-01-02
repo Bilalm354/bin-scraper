@@ -17,10 +17,10 @@ export function deliveryLabel(
   status: string,
   deliveryStatus: string | null
 ): { label: string; tone: "good" | "bad" | "neutral" } {
-  if (status === "failed") return { label: "failed", tone: "bad" };
   if (deliveryStatus === "delivered") return { label: "delivered", tone: "good" };
   if (deliveryStatus === "not_delivered") {
     return { label: "not delivered", tone: "bad" };
   }
+  if (status === "failed") return { label: "failed", tone: "bad" };
   return { label: status, tone: "neutral" };
 }

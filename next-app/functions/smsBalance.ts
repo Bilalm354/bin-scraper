@@ -1,9 +1,11 @@
 import { getSmsEnv } from "../lib/env";
 import { postToAlertsChannel } from "./discord/postToAlertsChannel";
+import { getDaysLeft } from "../lib/credits/daysLeft";
 import { logError } from "../lib/errors/logError";
 
-/** About two weeks of reminders at the January 2027 number of users. */
+/** Warn below either, so the warning keeps up as users grow. */
 export const LOW_SMS_CREDITS = 50;
+export const LOW_SMS_DAYS = 14;
 
 /** VoodooSMS returns code 21, "You have no credits". */
 export function isOutOfCredits(error: unknown): boolean {
@@ -37,7 +39,8 @@ export async function getSmsCredits(timeoutMs = 10_000): Promise<number> {
  * so a broken check is not mistaken for a healthy one.
  */
 export async function checkSmsBalance(
-  alertFn: typeof postToAlertsChannel = postToAlertsChannel
+  alertFn: typeof postToAlertsChannel = postToAlertsChannel,
+  daysLeftFn: typeof getDaysLeft = getDaysLeft
 ): Promise<number | null> {
   if (getSmsEnv().SMS_MODE !== "live") return null;
 
@@ -53,11 +56,17 @@ export async function checkSmsBalance(
     return null;
   }
 
-  console.info({ msg: "SMS balance", credits });
-  if (credits < LOW_SMS_CREDITS) {
+  const days = await daysLeftFn(credits).catch(async (error) => {
+    await logError("Could not estimate how long SMS credits will last", error);
+    return null;
+  });
+  console.info({ msg: "SMS balance", credits, days });
+  if (credits < LOW_SMS_CREDITS || (days !== null && days < LOW_SMS_DAYS)) {
     await alertFn({
       title: "SMS credits are low",
-      summary: `${credits} credits left on VoodooSMS. Reminders and sign-up codes stop at 0, so top up soon.`,
+      summary: `${credits} credits left on VoodooSMS${
+        days === null ? "" : `, about ${days} days`
+      }. Reminders and sign-up codes stop at 0, so top up soon.`,
     }).catch(() => {});
   }
   return credits;

@@ -18,8 +18,13 @@ import {
   MAX_GLOBAL_OTPS_PER_DAY,
   MAX_GLOBAL_OTPS_PER_HOUR,
 } from "@/lib/auth/otpLimits";
-import { getSmsCredits, LOW_SMS_CREDITS } from "@/functions/smsBalance";
+import {
+  getSmsCredits,
+  LOW_SMS_CREDITS,
+  LOW_SMS_DAYS,
+} from "@/functions/smsBalance";
 import { getRecentErrors, logError } from "@/lib/errors/logError";
+import { getDaysLeft } from "@/lib/credits/daysLeft";
 import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
 import { countVisitsBySource, getRecentVisits } from "@/lib/visits/siteVisits";
@@ -119,6 +124,14 @@ export default async function AdminPage() {
     getRecentErrors(25),
   ]);
 
+  const smsDaysLeft =
+    smsCredits === null
+      ? null
+      : await getDaysLeft(smsCredits).catch(async (error) => {
+          await logError("Could not estimate how long SMS credits will last", error);
+          return null;
+        });
+
   return (
     <AdminDashboardClient
       signUpCodes={{
@@ -127,7 +140,14 @@ export default async function AdminPage() {
         maxPerHour: MAX_GLOBAL_OTPS_PER_HOUR,
         maxPerDay: MAX_GLOBAL_OTPS_PER_DAY,
       }}
-      smsCredits={{ left: smsCredits, low: LOW_SMS_CREDITS }}
+      smsCredits={{
+        left: smsCredits,
+        days: smsDaysLeft,
+        isLow:
+          smsCredits !== null &&
+          (smsCredits < LOW_SMS_CREDITS ||
+            (smsDaysLeft !== null && smsDaysLeft < LOW_SMS_DAYS)),
+      }}
       sources={summariseSources(
         visitCounts,
         users

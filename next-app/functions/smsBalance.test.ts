@@ -27,7 +27,7 @@ describe("checkSmsBalance", () => {
     jest.restoreAllMocks();
   });
 
-  const run = async (status: number, body: string) => {
+  const run = async (status: number, body: string, days: number | null = 90) => {
     const fetchMock = jest.fn(async () => ({
       ok: status < 400,
       status,
@@ -35,7 +35,7 @@ describe("checkSmsBalance", () => {
     }));
     global.fetch = fetchMock as unknown as typeof fetch;
     const alertFn = jest.fn(async () => ({ sent: true }));
-    return { credits: await checkSmsBalance(alertFn), alertFn, fetchMock };
+    return { credits: await checkSmsBalance(alertFn, async () => days), alertFn, fetchMock };
   };
 
   it("stays quiet with plenty of credits", async () => {
@@ -52,6 +52,15 @@ describe("checkSmsBalance", () => {
     expect(credits).toBe(expected);
     expect(alertFn).toHaveBeenCalledWith(
       expect.objectContaining({ title: "SMS credits are low" })
+    );
+  });
+
+  it("warns when a larger balance will not last", async () => {
+    const { alertFn } = await run(200, '{"amount":300}', 9);
+    expect(alertFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: expect.stringContaining("300 credits left on VoodooSMS, about 9 days."),
+      })
     );
   });
 
