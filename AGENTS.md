@@ -79,7 +79,7 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 - `/api/cron/send-reminders` runs at 18:30 UTC, and Vercel may start it up to an hour late. Both reminder routes allow 60 seconds, and three texts go out at once. In Jan 2027 the default 10-second limit cut off a run of nine.
 - `/api/cron/retry-reminders` runs at 20:00 UTC and texts only people the first run missed. It first asks VoodooSMS about the evening's texts, and texts people once more if theirs is reported as not delivered. It does that by marking the first text `failed`, which frees the one-text-per-date rule. Never resend for any other status, or more than once. A text stuck on `sending` is reported to Discord and never resent, because it may have arrived.
 - The retry run then checks the VoodooSMS balance (`functions/smsBalance.ts`) and posts a Discord alert below `LOW_SMS_CREDITS` or `LOW_SMS_DAYS`. `lib/credits/daysLeft.ts` estimates the days from upcoming collections and recent texts, assuming one credit for each SMS part. Running out also posts an alert at once, from reminders and from sign-up codes.
-- `/api/cron/morning-checks` runs at 07:00 UTC. It asks VoodooSMS whether recent texts arrived, saves it in `notification_logs.delivery_status`, and alerts Discord about any that did not. Texts are checked for 7 days. On Mondays it also posts a weekly summary (`lib/reports/weeklySummary.ts`), which counts reminders, not attempts.
+- `/api/cron/morning-checks` runs at 07:00 UTC. It asks VoodooSMS whether recent texts arrived, saves it in `notification_logs.delivery_status`, and alerts Discord about any that did not. Texts are checked for 7 days. `lib/deliveries/failingNumbers.ts` then flags anyone whose last 3 reminders all failed to arrive, in Discord and `/admin`. It never pauses them: the owner decides. On Mondays it also posts a weekly summary (`lib/reports/weeklySummary.ts`), which counts reminders, not attempts.
 
 ### Errors
 
@@ -108,7 +108,8 @@ Everyone in the UK. Never block or discourage a sign-up because of its council.
 
 - **Primary:** Vercel Cron calls `/api/cron/trigger-sync` at 05:15 and 15:45 UTC. That route dispatches the `sync-schedules.yml` workflow using `GITHUB_TOKEN`.
 - **Backup:** GitHub's own schedule runs at 06:17 and 16:43 UTC. A guard job skips it if a run succeeded or is running in the last 10 hours.
-- A `concurrency` group stops two syncs from overlapping.
+- **New sign-ups:** `lib/github/syncNewSignUp.ts` starts the same workflow with `only_new`, which syncs only active sign-ups from the last 24 hours with no dates. The repo is public, so never pass anything about the person as an input. These runs have their own title and `concurrency` group: the guard ignores them, and they cannot replace a waiting daily sync.
+- A `concurrency` group stops two full syncs from overlapping.
 
 Do not move the sync onto Vercel functions. It needs Python and Chrome (Selenium), and Vercel functions have neither.
 

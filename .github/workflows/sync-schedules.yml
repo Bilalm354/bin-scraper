@@ -1,10 +1,17 @@
 name: Sync Bin Schedules
+# The guard job below reads this title to tell the two kinds of run apart.
+run-name: ${{ inputs.only_new && 'Sync new sign-ups' || 'Sync Bin Schedules' }}
 
 on:
   workflow_dispatch:
     inputs:
       include_inactive:
         description: "Also test-sync inactive/waiting users (zero SMS sent)"
+        required: false
+        default: false
+        type: boolean
+      only_new:
+        description: "Only sync recent sign-ups that have no dates yet"
         required: false
         default: false
         type: boolean
@@ -21,9 +28,11 @@ permissions:
   contents: read
   issues: write
 
-# Never run two syncs at once.
+# Never run two full syncs at once. GitHub drops a waiting run when another
+# joins its group, so sign-ups need their own group or they could drop the
+# daily sync. A dropped sign-up run is fine: the next one finds both people.
 concurrency:
-  group: sync-schedules
+  group: ${{ inputs.only_new && 'sync-new-sign-ups' || 'sync-schedules' }}
   cancel-in-progress: false
 
 jobs:
@@ -44,8 +53,8 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           since=$(date -u -d '-10 hours' +%Y-%m-%dT%H:%M:%SZ)
-          recent=$(gh api "repos/${{ github.repository }}/actions/workflows/sync-schedules.yml/runs?created=>=${since}&per_page=20" \
-            --jq "[.workflow_runs[] | select(.id != ${RUN_ID}) | select(.conclusion == \"success\" or .status != \"completed\")] | length") || recent=0
+          recent=$(gh api "repos/${{ github.repository }}/actions/workflows/sync-schedules.yml/runs?created=>=${since}&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id != ${RUN_ID}) | select(.display_title != \"Sync new sign-ups\") | select(.conclusion == \"success\" or .status != \"completed\")] | length") || recent=0
           if [ "${recent:-0}" -gt 0 ]; then
             echo "A sync already ran or is running since ${since}; skipping this backup run." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -91,6 +100,8 @@ jobs:
         run: |
           if [ "${{ inputs.include_inactive }}" = "true" ]; then
             yarn sync:schedules --include-inactive
+          elif [ "${{ inputs.only_new }}" = "true" ]; then
+            yarn sync:schedules --only-new
           else
             yarn sync:schedules
           fi

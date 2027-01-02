@@ -29,6 +29,7 @@ import {
 import { lookupCouncilByPostcode } from "@/lib/councils/resolveCouncil";
 import { getAuthEnv } from "@/lib/env";
 import { reportPendingCouncil } from "@/lib/github/reportPendingCouncil";
+import { syncNewSignUp } from "@/lib/github/syncNewSignUp";
 import {
   buildAddressKey,
   extractPostcodeOutcode,
@@ -375,7 +376,9 @@ export async function verifySignupOtpAndCreateUser(
       // Non-fatal
     }
 
-    if (!shouldAutoActivate) {
+    if (shouldAutoActivate) {
+      await syncNewSignUp({ userId, addressKey });
+    } else {
       try {
         await reportPendingCouncil({
           userId,

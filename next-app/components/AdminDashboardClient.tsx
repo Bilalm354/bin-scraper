@@ -24,6 +24,8 @@ import { sourceLabel } from "@/lib/visits/visitSource";
 export interface AdminUserRow {
   id: number;
   maskedPhone: string;
+  /** Set when the latest reminders all failed to arrive. */
+  missedInARow: number | null;
   outcode: string;
   councilSlug: string | null;
   uprn: string | null;
@@ -303,7 +305,14 @@ export function AdminDashboardClient({
               {users.map((u) => (
                 <tr key={u.id} className="border-b last:border-none">
                   <td className="py-2 pr-3 font-mono">{u.id}</td>
-                  <td className="py-2 pr-3 font-mono">{u.maskedPhone}</td>
+                  <td className="py-2 pr-3">
+                    <span className="font-mono">{u.maskedPhone}</span>
+                    {u.missedInARow ? (
+                      <span className="block min-w-32 text-xs text-rose-400">
+                        Number may be wrong: last {u.missedInARow} not delivered
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="py-2 pr-3">{u.outcode}</td>
                   <td className="py-2 pr-3">
                     {editingUser === u.id ? (
