@@ -108,6 +108,13 @@ describe("createStatusReader", () => {
     );
   });
 
+  it("says how many texts the list had when ours is not in it", async () => {
+    voodoo({ list: delivered("b") });
+    await expect(createStatusReader()("a")).rejects.toThrow(
+      "not among 1 recent texts"
+    );
+  });
+
   it.each([
     ["another text", delivered("b")],
     ["a new format", [{ messages: [] }, 200]],

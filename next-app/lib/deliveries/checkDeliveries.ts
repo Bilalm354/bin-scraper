@@ -139,7 +139,8 @@ async function fetchReport(query = ""): Promise<ReportEntry[]> {
 /**
  * Reads the list of recent texts once, then finds each text in it. On 2 Jan
  * 2027 VoodooSMS answered every lookup by message ID with HTTP 400, so that is
- * only used for a text missing from the list. The plain request without a
+ * only used for a text missing from the list. Our IDs are UUIDs and the ones in
+ * their docs are not, perhaps because Esendex now runs VoodooSMS. The plain request without a
  * limit is the one in their docs, and returns the latest 25.
  */
 export function createStatusReader(): (
@@ -149,7 +150,10 @@ export function createStatusReader(): (
   const loadList = () =>
     fetchReport(`?limit=${LIST_LIMIT}`)
       .catch(() => fetchReport())
-      .then((entries) => ({ entries, problem: "not in the recent list" }))
+      .then((entries) => ({
+        entries,
+        problem: `not among ${entries.length} recent texts`,
+      }))
       .catch((error: unknown) => ({
         entries: [],
         problem: `list: ${error instanceof Error ? error.message : error}`,
