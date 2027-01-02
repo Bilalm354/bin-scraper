@@ -25,6 +25,7 @@ import {
 } from "@/functions/smsBalance";
 import { getRecentErrors, logError } from "@/lib/errors/logError";
 import { getDaysLeft } from "@/lib/credits/daysLeft";
+import { getFailingNumbers } from "@/lib/deliveries/failingNumbers";
 import { getUkDateString } from "@/lib/date/ukDate";
 import { extractPostcodeOutcode, maskPhoneForDisplay } from "@/lib/normalize";
 import { countVisitsBySource, getRecentVisits } from "@/lib/visits/siteVisits";
@@ -55,6 +56,7 @@ export default async function AdminPage() {
     recentVisits,
     smsCredits,
     appErrors,
+    failingNumbers,
   ] = await Promise.all([
     db.select().from(usersTable).orderBy(desc(usersTable.id)),
     db
@@ -122,6 +124,7 @@ export default async function AdminPage() {
       return null;
     }),
     getRecentErrors(25),
+    getFailingNumbers(),
   ]);
 
   const smsDaysLeft =
@@ -131,6 +134,10 @@ export default async function AdminPage() {
           await logError("Could not estimate how long SMS credits will last", error);
           return null;
         });
+
+  const missedInARow = new Map(
+    failingNumbers.map((f) => [f.userId, f.missedInARow])
+  );
 
   return (
     <AdminDashboardClient
@@ -165,6 +172,7 @@ export default async function AdminPage() {
       users={users.map((u) => ({
         id: u.id,
         maskedPhone: maskPhoneForDisplay(u.phone),
+        missedInARow: missedInARow.get(u.id) ?? null,
         outcode: extractPostcodeOutcode(u.postcode),
         councilSlug: u.councilSlug,
         uprn: u.uprn,

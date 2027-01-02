@@ -31,6 +31,16 @@ describe("dispatchWorkflow and /api/cron/trigger-sync", () => {
     expect(JSON.parse(init.body)).toEqual({ ref: "main" });
   });
 
+  it("passes workflow inputs on", async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    await dispatchWorkflow({ inputs: { only_new: "true" } });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      ref: "main",
+      inputs: { only_new: "true" },
+    });
+  });
+
   it("reports a missing token without calling GitHub", async () => {
     delete process.env.GITHUB_TOKEN;
     const fetchMock = jest.fn();

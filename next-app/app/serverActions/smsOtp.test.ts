@@ -50,6 +50,11 @@ jest.mock("@/lib/github/reportPendingCouncil", () => ({
     mockReportPendingCouncil(...args),
 }));
 
+const mockSyncNewSignUp = jest.fn();
+jest.mock("@/lib/github/syncNewSignUp", () => ({
+  syncNewSignUp: (...args: unknown[]) => mockSyncNewSignUp(...args),
+}));
+
 const mockIsLikelyBot = jest.fn();
 jest.mock("@/lib/auth/isLikelyBot", () => ({
   isLikelyBot: () => mockIsLikelyBot(),
@@ -223,6 +228,10 @@ describe("verifySignupOtpAndCreateUser", () => {
       })
     );
     expect(mockReportPendingCouncil).not.toHaveBeenCalled();
+    expect(mockSyncNewSignUp).toHaveBeenCalledWith({
+      userId: 77,
+      addressKey: "leicester:uprn:002465080597",
+    });
   });
 
   it.each([
@@ -268,6 +277,7 @@ describe("verifySignupOtpAndCreateUser", () => {
       councilName: "Newtown",
       reason: "not_covered",
     });
+    expect(mockSyncNewSignUp).not.toHaveBeenCalled();
     errorLog.mockRestore();
   });
 

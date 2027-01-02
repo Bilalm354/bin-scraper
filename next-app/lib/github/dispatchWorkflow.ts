@@ -15,7 +15,15 @@ export interface DispatchResult {
 export async function dispatchWorkflow({
   workflowFile = SYNC_WORKFLOW_FILE,
   ref = "main",
-}: { workflowFile?: string; ref?: string } = {}): Promise<DispatchResult> {
+  inputs,
+  timeoutMs = 9_000,
+}: {
+  workflowFile?: string;
+  ref?: string;
+  /** Anyone can read these on a public repository. Never put PII here. */
+  inputs?: Record<string, string>;
+  timeoutMs?: number;
+} = {}): Promise<DispatchResult> {
   const { githubToken, githubRepository } = getGitHubEnv();
   if (!githubToken) {
     return { ok: false, error: "GITHUB_TOKEN is not set" };
@@ -32,7 +40,8 @@ export async function dispatchWorkflow({
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "bin-day-cron",
       },
-      body: JSON.stringify({ ref }),
+      body: JSON.stringify({ ref, inputs }),
+      signal: AbortSignal.timeout(timeoutMs),
     }
   );
 

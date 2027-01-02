@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notExists, notInArray, sql } from "drizzle-orm";
 import { closeDb, db } from "../db";
 import {
   holidayOverridesTable,
@@ -70,7 +70,17 @@ interface CouncilSyncResult {
   error: string | null;
 }
 
-async function runSync(includeInactive: boolean): Promise<number> {
+/** Long enough to try again on later sign-ups if the first try failed. */
+const NEW_SIGN_UP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * With `onlyNew`, syncs just the recent sign-ups that have no dates yet, and
+ * skips the checks that need every address. The daily sync still does those.
+ */
+async function runSync(
+  includeInactive: boolean,
+  onlyNew: boolean
+): Promise<number> {
   const todayStr = getUkTodayIso();
   const startedAt = Date.now();
   let failureCount = 0;
@@ -79,6 +89,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
     msg: "Starting multi-council schedule sync",
     todayUk: todayStr,
     includeInactive,
+    onlyNew,
     timestamp: new Date().toISOString(),
   });
 
@@ -107,7 +118,32 @@ async function runSync(includeInactive: boolean): Promise<number> {
     .where(
       includeInactive
         ? isNull(usersTable.unsubscribedAt)
-        : and(eq(usersTable.isActive, true), isNull(usersTable.unsubscribedAt))
+        : and(
+            eq(usersTable.isActive, true),
+            isNull(usersTable.unsubscribedAt),
+            onlyNew
+              ? and(
+                  gte(
+                    usersTable.createdAt,
+                    new Date(startedAt - NEW_SIGN_UP_MS)
+                  ),
+                  notExists(
+                    db
+                      .select({ id: upcomingCollectionsTable.id })
+                      .from(upcomingCollectionsTable)
+                      .where(
+                        and(
+                          eq(
+                            upcomingCollectionsTable.addressKey,
+                            usersTable.addressKey
+                          ),
+                          gt(upcomingCollectionsTable.collectionDate, todayStr)
+                        )
+                      )
+                  )
+                )
+              : undefined
+          )
     );
 
   const groupsByAddress = new Map<string, AddressSyncGroup>();
@@ -499,7 +535,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
 
   // Bank Holiday Watchdog: recurrence councils (e.g. Boston) for every upcoming
   // holiday, scraped councils only when a collection lands on the holiday itself.
-  if (bankHolidays.length > 0) {
+  if (!onlyNew && bankHolidays.length > 0) {
     const recurrenceAlerts = getUpcomingUnverifiedHolidays({
       holidays: bankHolidays,
       existingOverrides: holidayOverrides,
@@ -570,7 +606,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
   const recentOkSet = new Set(recentOkRows.map((r) => r.addressKey));
   const staleCouncils = new Set<string>();
   for (const group of groupsByAddress.values()) {
-    if (group.hasActiveUser && !recentOkSet.has(group.addressKey)) {
+    if (!onlyNew && group.hasActiveUser && !recentOkSet.has(group.addressKey)) {
       staleCouncils.add(group.council.councilSlug);
     }
   }
@@ -604,7 +640,7 @@ async function runSync(includeInactive: boolean): Promise<number> {
 
   const autoCloseEntries: Array<{ dedupKey: string; commentBody: string }> = [];
   for (const [councilSlug, addrSet] of activeAddressesByCouncil.entries()) {
-    if (failedCouncils.has(councilSlug)) continue;
+    if (onlyNew || failedCouncils.has(councilSlug)) continue;
     const addrKeys = Array.from(addrSet);
     const recentRuns: SyncRunStatusRow[] = [];
     for (const addressKey of addrKeys) {
@@ -682,7 +718,10 @@ async function runSync(includeInactive: boolean): Promise<number> {
 async function main() {
   const includeInactive = process.argv.includes("--include-inactive");
   try {
-    const failures = await runSync(includeInactive);
+    const failures = await runSync(
+      includeInactive,
+      process.argv.includes("--only-new")
+    );
     if (failures > 0) {
       process.exitCode = 1;
     }
